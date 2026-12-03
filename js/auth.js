@@ -1,10 +1,11 @@
 // LevvFinn - Autenticação Firebase
-// O Firebase SDK (compat) já está carregado no HTML (index.html)
-// Este módulo usa o firebase global já disponível
+// O Firebase SDK é importado via módulos ES
+// Este módulo usa auth e db importados
 
-// === INICIALIZAÇÃO DO FIREBASE ===
-// Chaves públicas (seguras para exposição no navegador).
-// Substitua pelos valores reais do seu projeto Firebase.
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.6.0/firebase-app.js';
+import { getAuth } from 'https://www.gstatic.com/firebasejs/9.6.0/firebase-auth.js';
+import { getFirestore } from 'https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore.js';
+
 const firebaseConfig = {
     apiKey: "AIzaSyCl9W5kt1t3avtpGwgCswpv2WahLF_MoZo",
     authDomain: "levfin-gf.firebaseapp.com",
@@ -15,12 +16,9 @@ const firebaseConfig = {
     measurementId: "G-4ZH2SZSJPN"
 };
 
-if (!firebase.apps.length) {
-    firebase.initializeApp(firebaseConfig);
-}
-
-export const auth = firebase.auth();
-export const db = firebase.firestore();
+const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const db = getFirestore(app);
 
 import { passwordStrength, validateEmail } from './utils.js';
 
@@ -39,8 +37,7 @@ async function handleLogin(e) {
     }
     
     try {
-        // Usa firebase.global que já está disponível
-        const userCredential = await firebase.auth().signInWithEmailAndPassword(email, senha);
+        const userCredential = await auth.signInWithEmailAndPassword(email, senha);
         const user = userCredential.user;
         
         // Armazenar informações do usuário
@@ -112,7 +109,7 @@ function isRoot() {
 }
 
 async function verificarPrimeiroAcesso() {
-    const user = firebase.auth().currentUser;
+    const user = auth.currentUser;
 
     if (!isRoot()) {
         esconderTelaPrimeiroAcesso();
@@ -121,7 +118,6 @@ async function verificarPrimeiroAcesso() {
     }
 
     // Garante que o registro do root exista na coleção "usuarios"
-    const db = firebase.firestore();
     const rootDoc = await db.collection('usuarios').doc(user.uid).get();
 
     if (!rootDoc.exists) {
@@ -136,7 +132,6 @@ async function verificarPrimeiroAcesso() {
         });
     }
 
-    // Verificar Firestore se já existe cadastro (setup inicial)
     const snapshot = await db.collection('controle').limit(1).get();
 
     if (snapshot.empty) {
@@ -163,7 +158,7 @@ document.getElementById('formPrimeiroAcesso')?.addEventListener('submit', async 
     const nomeEmpresa = document.getElementById('nomeEmpresa').value.trim();
     const emailAdmin = document.getElementById('emailAdmin').value.trim();
     const senhaAdmin = document.getElementById('senhaAdmin').value;
-    const user = firebase.auth().currentUser;
+    const user = auth.currentUser;
 
     if (!user) {
         showToast('Sessão expirada. Faça login novamente.', 'error');
@@ -179,8 +174,6 @@ document.getElementById('formPrimeiroAcesso')?.addEventListener('submit', async 
         showToast('A senha deve ter pelo menos 6 caracteres.', 'error');
         return;
     }
-
-    const db = firebase.firestore();
 
     try {
         // Cria a empresa

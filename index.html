@@ -52,9 +52,9 @@
     </div>
 
     <!-- Firebase SDK (carregado antes do auth.js) -->
-<script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
+<script type="module" src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app.js"></script>
+<script type="module" src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth.js"></script>
+<script type="module" src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore.js"></script>
 
 <script type="module" src="js/auth.js"></script>
     <!-- Tela de Primeiro Acesso (apenas root na primeira vez) -->
@@ -93,6 +93,6 @@
             </div>
         </div>
     </div>
-    <script src="js/ui.js"></script>
+    <script type="module" src="js/ui.js"></script>
 </body>
 </html>
