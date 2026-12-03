@@ -6,12 +6,13 @@
 // Chaves públicas (seguras para exposição no navegador).
 // Substitua pelos valores reais do seu projeto Firebase.
 const firebaseConfig = {
-    apiKey: "SUA_API_KEY_PUBLICA_AQUI",
-    authDomain: "seu-projeto-id.firebaseapp.com",
-    projectId: "seu-projeto-id",
-    storageBucket: "seu-projeto-id.appspot.com",
-    messagingSenderId: "SEU_SENDER_ID_AQUI",
-    appId: "SEU_APP_ID_AQUI"
+    apiKey: "AIzaSyCl9W5kt1t3avtpGwgCswpv2WahLF_MoZo",
+    authDomain: "levfin-gf.firebaseapp.com",
+    projectId: "levfin-gf",
+    storageBucket: "levfin-gf.firebasestorage.app",
+    messagingSenderId: "1000010661232",
+    appId: "1:1000010661232:web:d4e16fa096d4883a0863b5",
+    measurementId: "G-4ZH2SZSJPN"
 };
 
 if (!firebase.apps.length) {
@@ -83,10 +84,7 @@ function showError(message) {
     
     const form = document.getElementById('loginForm');
     if (form) {
-        const firstInput = form.querySelector('input');
-        if (firstInput) {
-            form.insertBefore(errorDiv, firstInput);
-        }
+        form.insertBefore(errorDiv, form.firstChild);
     }
 }
 
