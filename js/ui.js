@@ -1,4 +1,6 @@
 // LevvFinn - UI global: acessibilidade, menu colapsável, VLibras
+import { auth, db } from './auth.js';
+
 (function () {
     'use strict';
 
@@ -52,7 +54,7 @@
 
         try {
             var uid = localStorage.getItem('userUid');
-            if (uid && firebase && firebase.firestore) {
+            if (uid && typeof firebase !== 'undefined' && firebase.firestore) {
                 firebase.firestore().collection('usuarios').doc(uid).get().then(function (s) {
                     var role = s.data() && s.data().role;
                     var labels = { root: 'Root', admin: 'Administrador', funcionario: 'Colaborador' };

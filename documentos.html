@@ -72,9 +72,14 @@
                 </div>
 
                 <h3 style="margin-top:24px;">Tipos de Documentos</h3>
+                <div style="display:flex;gap:8px;margin-bottom:12px;">
+                    <input type="text" id="novoTipoDoc" class="period-selector" placeholder="Novo tipo de documento" style="flex:1;">
+                    <button class="btn-primary" id="btnAddTipoDoc" style="width:auto;padding:8px 14px;">Adicionar</button>
+                </div>
                 <div class="document-types" id="documentTypes"></div>
 
-                <h3 style="margin-top:24px;">Documentos Vinculados a Parcelas</h3>
+                <h3 style="margin-top:24px;">Relatório / Controle de Documentos</h3>
+                <div id="docResumo" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px;"></div>
                 <div class="linked-documents" id="linkedDocuments">
                     <p style="color:var(--text-medium);padding:20px;">Nenhum documento vinculado</p>
                 </div>

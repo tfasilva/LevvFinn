@@ -1,6 +1,6 @@
 // LevvFinn - Contas (corrente, poupança, investimentos, transferências, aplicação/resgate)
 import { auth, db } from './auth.js';
-import { formatCurrency, formatDate, toISODate, registrarAuditoria } from './utils.js';
+import { formatCurrency, formatDate, toISODate, registrarAuditoria, escapeHtml } from './utils.js';
 
 let cacheContas = [];
 let cacheLanc = [];
@@ -33,6 +33,7 @@ function initEventListeners() {
     document.getElementById('btnEncontro')?.addEventListener('click', abrirEncontro);
     document.getElementById('modalMovClose')?.addEventListener('click', () => fechar('modalMov'));
     document.getElementById('btnMovCancelar')?.addEventListener('click', () => fechar('modalMov'));
+    document.getElementById('modalExtratoClose')?.addEventListener('click', () => fechar('modalExtrato'));
     document.getElementById('formMov')?.addEventListener('submit', salvarMov);
     document.getElementById('mConta')?.addEventListener('change', (e) => { contaSelecionada = e.target.value; renderLancamentos(); });
 }
@@ -76,24 +77,26 @@ function renderContas() {
         return;
     }
     body.innerHTML = cacheContas.map(c => `<tr>
-        <td>${c.nome}</td>
-        <td>${c.tipo || '—'}</td>
-        <td>${c.banco || '—'}</td>
+        <td>${escapeHtml(c.nome)}</td>
+        <td>${escapeHtml(c.tipo) || '—'}</td>
+        <td>${escapeHtml(c.banco) || '—'}</td>
         <td>${formatCurrency(saldoConta(c.nome))}</td>
         <td>
-            <button class="action-btn editar" data-a="concil" data-id="${c.id}" title="Conciliar">✓</button>
-            <button class="action-btn editar" data-a="edit" data-id="${c.id}" title="Editar">✎</button>
-            <button class="action-btn excluir" data-a="del" data-id="${c.id}" title="Excluir">✕</button>
+            <button class="action-btn editar" data-a="extrato" data-id="${escapeHtml(c.id)}" data-nome="${escapeHtml(c.nome)}" title="Extrato">📄</button>
+            <button class="action-btn editar" data-a="concil" data-id="${escapeHtml(c.id)}" title="Conciliar">✓</button>
+            <button class="action-btn editar" data-a="edit" data-id="${escapeHtml(c.id)}" title="Editar">✎</button>
+            <button class="action-btn excluir" data-a="del" data-id="${escapeHtml(c.id)}" title="Excluir">✕</button>
         </td></tr>`).join('');
     body.querySelectorAll('.action-btn').forEach(b => b.addEventListener('click', () => {
         if (b.dataset.a === 'edit') abrirConta(b.dataset.id);
         else if (b.dataset.a === 'concil') conciliarConta(b.dataset.id);
+        else if (b.dataset.a === 'extrato') abrirExtrato(b.dataset.id, b.dataset.nome);
         else excluirConta(b.dataset.id);
     }));
 }
 
 function preencherContaSelects() {
-    const opts = cacheContas.map(c => `<option value="${c.nome}">${c.nome}</option>`).join('');
+    const opts = cacheContas.map(c => `<option value="${escapeHtml(c.nome)}">${escapeHtml(c.nome)}</option>`).join('');
     const mConta = document.getElementById('mConta');
     const mDest = document.getElementById('mContaDestino');
     const prev = mConta.value;
@@ -144,6 +147,18 @@ async function excluirConta(id) {
 }
 
 // ===== Conciliação bancária =====
+async function abrirExtrato(id, nome) {
+    const body = document.getElementById('extratoBody');
+    const lancs = cacheLancamentos.filter(l => l.conta === nome || l.correntista === nome);
+    body.innerHTML = lancs.map(l => `<tr>
+        <td>${formatDate(l.dtLancamento)}</td>
+        <td>${escapeHtml(l.descricao || l.detalhes || '—')}</td>
+        <td>${l.tipo === 'entrada' || l.tipo === 'receita' ? 'Entrada' : 'Saída'}</td>
+        <td>${formatCurrency(l.valor)}</td>
+    </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text-medium);">Sem lançamentos</td></tr>';
+    document.getElementById('extratoTitle').textContent = 'Extrato - ' + nome;
+    document.getElementById('modalExtrato').style.display = 'flex';
+}
 async function conciliarConta(id) {
     const c = cacheContas.find(x => x.id === id);
     if (!c) return;
@@ -249,9 +264,9 @@ function renderLancamentos() {
     body.innerHTML = lista.map(l => `<tr>
         <td>${formatDate(l.dtLancamento)}</td>
         <td><span class="status-badge ${cls(l.tipo)}">${l.tipo === 'credito' ? 'Crédito' : 'Débito'}</span></td>
-        <td>${l.descricao || '—'}${l.categoria && l.categoria !== 'movimento' ? ` <small>(${l.categoria})</small>` : ''}${l.conciliado ? ' <small style="color:var(--secondary-color);">✓ conciliado</small>' : ''}</td>
+        <td>${escapeHtml(l.descricao) || '—'}${l.categoria && l.categoria !== 'movimento' ? ` <small>(${escapeHtml(l.categoria)})</small>` : ''}${l.conciliado ? ' <small style="color:var(--secondary-color);">✓ conciliado</small>' : ''}</td>
         <td>${formatCurrency(l.valor)}</td>
-        <td><button class="action-btn excluir" data-id="${l.id}" title="Excluir">✕</button></td>
+        <td><button class="action-btn excluir" data-id="${escapeHtml(l.id)}" title="Excluir">✕</button></td>
     </tr>`).join('');
     body.querySelectorAll('.action-btn').forEach(b => b.addEventListener('click', async () => {
         if (!confirm('Excluir lançamento?')) return;

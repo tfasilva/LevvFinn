@@ -1,6 +1,6 @@
 // LevvFinn - Painel do Root (empresas, armazenamento)
 import { auth, db } from './auth.js';
-import { formatDate, maskCNPJ, validateEmail, validateCNPJ } from './utils.js';
+import { formatDate, maskCNPJ, validateEmail, validateCNPJ, escapeHtml } from './utils.js';
 
 const ROOT_EMAIL = 'tfasilva92@gmail.com';
 const DEFAULT_LIMIT_MB = 1024;
@@ -38,7 +38,7 @@ async function loadEmpresas() {
         const uid = localStorage.getItem('userUid');
         const [es, ds] = await Promise.all([
             db.collection('empresas').where('criadoPorRoot', '==', uid).get(),
-            db.collection('documentos').get()
+            db.collection('documentos').limit(500).get()
         ]);
         cacheEmpresas = es.docs.map(d => ({ id: d.id, ...d.data() }));
         cacheDocs = ds.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -61,8 +61,8 @@ function render() {
         const pct = Math.min(100, limitBytes ? (used / limitBytes) * 100 : 0);
         const cor = pct > 90 ? 'var(--error-color)' : pct > 70 ? 'var(--warning-color)' : 'var(--secondary-color)';
         return `<tr>
-            <td>${e.nome || '—'}</td>
-            <td>${e.adminEmail || '—'}</td>
+            <td>${escapeHtml(e.nome) || '—'}</td>
+            <td>${escapeHtml(e.adminEmail) || '—'}</td>
             <td>${formatDate(e.criadoEm)}</td>
             <td>
                 <div>${fmtSize(used)} / ${fmtSize(limitBytes)}</div>

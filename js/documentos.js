@@ -1,6 +1,6 @@
 // LevvFinn - Gestão de Documentos (upload, código de barras, vinculação)
 import { auth, db } from './auth.js';
-import { parseBarcode, formatCurrency, uid } from './utils.js';
+import { parseBarcode, formatCurrency, uid, escapeHtml } from './utils.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const userUid = localStorage.getItem('userUid');
@@ -14,6 +14,7 @@ function init() {
     loadDocumentTypes();
     loadLinkedDocuments();
     document.getElementById('btnAnalisarPix')?.addEventListener('click', analisarPix);
+    document.getElementById('btnAddTipoDoc')?.addEventListener('click', addTipoDoc);
     setTimeout(() => document.getElementById('dropZone')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
 }
 
@@ -162,12 +163,41 @@ function showToast(msg) {
     setTimeout(() => div.remove(), 4000);
 }
 
-function loadDocumentTypes() {
-    const types = ['Fatura', 'Recibo', 'Contrato', 'Nota Fiscal', 'Boleto', 'Outros'];
+async function loadDocumentTypes() {
     const container = document.getElementById('documentTypes');
     if (!container) return;
-    container.innerHTML = types.map(t => `<div class="type-tag">${t}</div>`).join('');
+    try {
+        const snap = await db.collection('tiposDocumento')
+            .where('uid', '==', localStorage.getItem('userUid')).get();
+        const types = snap.empty ? ['Fatura', 'Recibo', 'Contrato', 'Nota Fiscal', 'Boleto', 'Outros'] : snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        container.innerHTML = types.map(t => {
+            const nome = typeof t === 'string' ? t : t.nome;
+            const id = typeof t === 'string' ? '' : t.id;
+            return `<div class="type-tag" style="display:inline-flex;align-items:center;gap:6px;margin:4px;">${escapeHtml(nome)} ${id ? `<button onclick="excluirTipoDoc('${escapeHtml(id)}')" style="border:none;background:none;cursor:pointer;color:var(--error-color);">✕</button>` : ''}</div>`;
+        }).join('');
+    } catch (e) {
+        console.error(e);
+    }
 }
+
+async function addTipoDoc() {
+    const nome = document.getElementById('novoTipoDoc').value.trim();
+    if (!nome) return;
+    try {
+        await db.collection('tiposDocumento').add({ uid: localStorage.getItem('userUid'), nome, criadoEm: new Date().toISOString() });
+        document.getElementById('novoTipoDoc').value = '';
+        await loadDocumentTypes();
+    } catch (e) { alert('Erro: ' + e.message); }
+}
+
+async function excluirTipoDoc(id) {
+    if (!confirm('Excluir este tipo?')) return;
+    try {
+        await db.collection('tiposDocumento').doc(id).delete();
+        await loadDocumentTypes();
+    } catch (e) { alert('Erro: ' + e.message); }
+}
+window.excluirTipoDoc = excluirTipoDoc;
 
 async function loadLinkedDocuments() {
     const container = document.getElementById('linkedDocuments');
@@ -178,16 +208,23 @@ async function loadLinkedDocuments() {
             .orderBy('criadoEm', 'desc').get();
         if (snap.empty) {
             container.innerHTML = '<p style="color:var(--text-medium);padding:20px;">Nenhum documento vinculado</p>';
+            document.getElementById('docResumo').innerHTML = '';
             return;
         }
+        const docs = snap.docs.map(d => d.data());
+        const counts = {};
+        docs.forEach(d => { const t = d.tipoDocumento || 'Outros'; counts[t] = (counts[t] || 0) + 1; });
+        const resumo = document.getElementById('docResumo');
+        if (resumo) resumo.innerHTML = Object.entries(counts).map(([k, v]) => `<div class="kpi-card"><div class="kpi-header"><span>${escapeHtml(k)}</span></div><div class="kpi-setup">${v}</div></div>`).join('') + `<div class="kpi-card"><div class="kpi-header"><span>Total</span></div><div class="kpi-setup">${docs.length}</div></div>`;
         container.innerHTML = snap.docs.map(d => {
             const x = d.data();
+            const esc = escapeHtml;
             return `<div class="movement-item">
                 <div class="movement-info">
-                    <strong>${x.nome}</strong>
-                    <small>${x.tipoDocumento}${x.parcelaVinculo ? ' • Parcela ' + x.parcelaVinculo : ''}${x.codigoBarras ? ' • CB ' + x.codigoBarras : ''}</small>
+                    <strong>${esc(x.nome)}</strong>
+                    <small>${esc(x.tipoDocumento)}${x.parcelaVinculo ? ' • Parcela ' + esc(x.parcelaVinculo) : ''}${x.codigoBarras ? ' • CB ' + esc(x.codigoBarras) : ''}</small>
                 </div>
-                <span class="movement-status status-pago">${(x.tamanho/1024).toFixed(0)} KB</span>
+                <span class="movement-status status-pago">${(Number(x.tamanho)/1024).toFixed(0)} KB</span>
             </div>`;
         }).join('');
     } catch (e) {

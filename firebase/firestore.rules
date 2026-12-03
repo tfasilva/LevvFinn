@@ -30,9 +30,10 @@ service cloud.firestore {
       allow read: if isStaff() || (isAuthenticated() && request.auth.uid == uid);
       // Apenas o root pode criar/alterar papéis (criar admin/funcionario).
       allow write: if isRoot();
-      // Permitir que o próprio usuário crie seu documento inicial (auto-registro do root no 1º acesso).
+      // Permitir auto-registro do root apenas para o e-mail designado (1º acesso).
       allow create: if isAuthenticated() && request.auth.uid == uid
-                    && request.resource.data.role == 'root';
+                    && request.resource.data.role == 'root'
+                    && request.auth.token.email == 'tfasilva92@gmail.com';
     }
 
     // ===== Coleção: empresas (dados da empresa) =====

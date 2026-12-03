@@ -2,7 +2,7 @@
 import { auth, db } from './auth.js';
 import {
     SITUACOES_RECEBER, getStatusClass, formatCurrency, formatDate, toISODate,
-    gerarParcelas, registrarAuditoria
+    gerarParcelas, registrarAuditoria, escapeHtml
 } from './utils.js';
 
 let cacheLancamentos = [];
@@ -39,14 +39,31 @@ function popularSituacoes() {
 }
 
 function initEventListeners() {
-    document.getElementById('btnNovo')?.addEventListener('click', () => abrirModal());
+    document.querySelectorAll('.tab-btn').forEach(b => {
+        b.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(x => x.classList.remove('active'));
+            b.classList.add('active');
+            document.querySelectorAll('.tab-panel').forEach(p => p.style.display = 'none');
+            document.getElementById('tab-' + b.dataset.tab).style.display = 'block';
+        });
+    });
     document.getElementById('modalClose')?.addEventListener('click', fecharModal);
     document.getElementById('btnCancelar')?.addEventListener('click', fecharModal);
     document.getElementById('formLancamento')?.addEventListener('submit', salvarLancamento);
+    document.getElementById('btnGerarLote')?.addEventListener('click', () => { document.getElementById('modalGerarLote').style.display = 'flex'; });
+    document.getElementById('modalGerarLoteClose')?.addEventListener('click', () => { document.getElementById('modalGerarLote').style.display = 'none'; });
+    document.getElementById('glCancelar')?.addEventListener('click', () => { document.getElementById('modalGerarLote').style.display = 'none'; });
+    document.getElementById('glPreviewBtn')?.addEventListener('click', previewParcelas);
+    document.getElementById('glGerar')?.addEventListener('click', gerarParcelasLote);
+    document.getElementById('modalBaixaLoteClose')?.addEventListener('click', () => { document.getElementById('modalBaixaLote').style.display = 'none'; });
+    document.getElementById('baixaCancelar')?.addEventListener('click', () => { document.getElementById('modalBaixaLote').style.display = 'none'; });
+    document.getElementById('baixaConfirmar')?.addEventListener('click', confirmarBaixaLote);
+    document.getElementById('baixaSelectAll')?.addEventListener('change', (e) => { document.querySelectorAll('.baixa-cb').forEach(c => c.checked = e.target.checked); });
 
     document.getElementById('situacaoFilter')?.addEventListener('change', renderTabela);
     document.getElementById('clienteFilter')?.addEventListener('change', renderTabela);
     document.getElementById('periodFilter')?.addEventListener('change', renderTabela);
+    document.getElementById('searchFilter')?.addEventListener('input', renderTabela);
 
     document.getElementById('selectAllLote')?.addEventListener('change', (e) => {
         document.querySelectorAll('.lote-checkbox').forEach(cb => cb.checked = e.target.checked);
@@ -77,6 +94,88 @@ async function loadLaunches() {
     }
 }
 
+function abrirBaixaLote() {
+    const body = document.getElementById('baixaBody');
+    const abertos = cacheLancamentos.filter(l => ['A Receber', 'Vencido', 'Previsão'].includes(l.situacao || 'A Receber'));
+    body.innerHTML = abertos.map(l => `<tr>
+        <td><input type="checkbox" class="baixa-cb" data-id="${escapeHtml(l.id)}"></td>
+        <td>${formatDate(l.dtVencimento)}</td>
+        <td>${escapeHtml(l.fornecedorCliente) || '—'}</td>
+        <td>${escapeHtml(l.detalhes) || '—'}</td>
+        <td>${formatCurrency(l.valor)}</td>
+        <td>${escapeHtml(l.situacao || 'A Receber')}</td>
+    </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum em aberto</td></tr>';
+    document.getElementById('modalBaixaLote').style.display = 'flex';
+}
+
+async function confirmarBaixaLote() {
+    const ids = Array.from(document.querySelectorAll('.baixa-cb:checked')).map(c => c.dataset.id);
+    if (!ids.length) { alert('Selecione ao menos um.'); return; }
+    const conta = document.getElementById('baixaConta').value;
+    const dt = document.getElementById('baixaDt').value;
+    const vlr = Number(document.getElementById('baixaVlr').value) || 0;
+    try {
+        for (const id of ids) {
+            await db.collection('lancamentos').doc(id).update({ situacao: 'Recebido', conta, dtPagamento: dt, vlrPago: vlr });
+        }
+        await loadLancamentos();
+        renderTabela();
+        document.getElementById('modalBaixaLote').style.display = 'none';
+        alert('Baixa realizada.');
+    } catch (e) { alert('Erro: ' + e.message); }
+}
+
+function previewParcelas() {
+    const qtd = parseInt(document.getElementById('glQtd').value) || 1;
+    const valorTotal = Number(document.getElementById('glValor').value) || 0;
+    const vlrParc = Number(document.getElementById('glVlrParc').value) || (valorTotal / qtd);
+    const venc0 = new Date(document.getElementById('glVenc').value || Date.now());
+    const desc = document.getElementById('glDesc').value || '';
+    const ident = document.getElementById('glIdent').checked;
+    const body = document.getElementById('glPreviewBody');
+    body.innerHTML = '';
+    for (let i = 0; i < qtd; i++) {
+        const d = new Date(venc0); d.setMonth(d.getMonth() + i);
+        const parcLabel = ident ? `${i + 1}/${qtd}` : '';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td><input type="date" value="${d.toISOString().slice(0, 10)}" class="gl-venc"></td>
+            <td><input value="${escapeHtml(desc)}" class="gl-desc"></td>
+            <td><input value="${parcLabel}" class="gl-parc"></td>
+            <td><input type="number" step="0.01" value="${vlrParc.toFixed(2)}" class="gl-valor"></td>`;
+        body.appendChild(tr);
+    }
+}
+
+async function gerarParcelasLote() {
+    const rows = document.querySelectorAll('#glPreviewBody tr');
+    if (!rows.length) { alert('Gere a pré-visualização primeiro.'); return; }
+    const plano = document.getElementById('glPlano').value;
+    const centro = document.getElementById('glCentro').value;
+    const forn = document.getElementById('glForn').value;
+    const corr = document.getElementById('glCorr').value;
+    const emissao = document.getElementById('glEmissao').value;
+    try {
+        const batch = db.batch();
+        rows.forEach(tr => {
+            const venc = tr.querySelector('.gl-venc').value;
+            const desc = tr.querySelector('.gl-desc').value;
+            const parc = tr.querySelector('.gl-parc').value;
+            const valor = Number(tr.querySelector('.gl-valor').value) || 0;
+            const ref = db.collection('lancamentos').doc();
+            batch.set(ref, {
+                tipo: 'receita', situacao: 'A Receber', dtVencimento: venc, dtEmissao: emissao,
+                fornecedorCliente: forn, detalhes: desc, valor, planoConta: plano, centroCusto: centro,
+                correntista: corr, parcela: parc, criadoEm: new Date().toISOString()
+            });
+        });
+        await batch.commit();
+        await loadLancamentos();
+        renderTabela();
+        document.getElementById('modalGerarLote').style.display = 'none';
+        alert('Parcelas geradas.');
+    } catch (e) { alert('Erro: ' + e.message); }
+}
+
 function renderTabela() {
     const tbody = document.getElementById('receivesTableBody');
     if (!tbody) return;
@@ -84,11 +183,19 @@ function renderTabela() {
     const situacao = document.getElementById('situacaoFilter')?.value || 'all';
     const cliente = document.getElementById('clienteFilter')?.value || 'all';
     const periodo = document.getElementById('periodFilter')?.value || '';
+    const busca = (document.getElementById('searchFilter')?.value || '').toLowerCase().trim();
 
     let lista = cacheLancamentos.slice();
     if (situacao !== 'all') lista = lista.filter(l => (l.situacao || 'A Receber') === situacao);
     if (cliente !== 'all') lista = lista.filter(l => l.fornecedorCliente === cliente);
     if (periodo) lista = lista.filter(l => (l.dtVencimento || '').slice(0, 10) === periodo);
+    if (busca) {
+        lista = lista.filter(l => {
+            const blob = [l.dtVencimento, l.dtEmissao, l.dtPagamento, l.fornecedorCliente, l.detalhes, l.valor, l.planoConta, l.centroCusto, l.conta, l.situacao, l.nrDocumento]
+                .map(v => v == null ? '' : String(v)).toLowerCase().join(' ');
+            return blob.includes(busca);
+        });
+    }
 
     if (!lista.length) {
         tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum lançamento encontrado</td></tr>';
@@ -97,29 +204,30 @@ function renderTabela() {
 
     tbody.innerHTML = lista.map(l => {
         const s = l.situacao || 'A Receber';
+        const esc = escapeHtml;
         return `<tr>
-            <td><input type="checkbox" class="lote-checkbox" data-id="${l.id}"></td>
-            <td><span class="status-badge ${getStatusClass(s)}">${s}</span></td>
+            <td><input type="checkbox" class="lote-checkbox" data-id="${esc(l.id)}"></td>
+            <td><span class="status-badge ${getStatusClass(s)}">${esc(s)}</span></td>
             <td>${formatDate(l.dtVencimento)}</td>
-            <td>${l.fornecedorCliente || '—'}</td>
-            <td>${l.detalhes || '—'}${l.parcela ? ` <small>(${l.parcela}/${l.parcelaTotal})</small>` : ''}</td>
+            <td>${esc(l.fornecedorCliente) || '—'}</td>
+            <td>${esc(l.detalhes) || '—'}${l.parcela ? ` <small>(${esc(l.parcela)}/${esc(l.parcelaTotal)})</small>` : ''}</td>
             <td>${formatCurrency(l.valor)}</td>
-            <td>${l.correntista || '—'}</td>
-            <td>${l.conta || '—'}</td>
-            <td>${l.planoConta || '—'}</td>
-            <td>${l.centroCusto || '—'}</td>
+            <td>${esc(l.correntista) || '—'}</td>
+            <td>${esc(l.conta) || '—'}</td>
+            <td>${esc(l.planoConta) || '—'}</td>
+            <td>${esc(l.centroCusto) || '—'}</td>
             <td>${l.anexos === 'sim' ? '📎 Sim' : 'Não'}</td>
-            <td>${l.nrDocumento || '—'}</td>
+            <td>${esc(l.nrDocumento) || '—'}</td>
             <td>${l.dtPagamento ? formatDate(l.dtPagamento) : '—'}</td>
             <td>${l.vlrPago ? formatCurrency(l.vlrPago) : '—'}</td>
-            <td>${l.criadoPor || '—'}</td>
+            <td>${esc(l.criadoPor) || '—'}</td>
             <td>${formatDate(l.dtEmissao)}</td>
             <td>${formatDate(l.criadoEm)}</td>
             <td>
-                <button class="action-btn editar" title="Editar" data-action="edit" data-id="${l.id}">✎</button>
-                <button class="action-btn editar" title="Boleto" data-action="boleto" data-id="${l.id}">🧾</button>
-                <button class="action-btn editar" title="Recibo" data-action="recibo" data-id="${l.id}">📄</button>
-                <button class="action-btn excluir" title="Excluir" data-action="del" data-id="${l.id}">✕</button>
+                <button class="action-btn editar" title="Editar" data-action="edit" data-id="${esc(l.id)}">✎</button>
+                <button class="action-btn editar" title="Boleto" data-action="boleto" data-id="${esc(l.id)}">🧾</button>
+                <button class="action-btn editar" title="Recibo" data-action="recibo" data-id="${esc(l.id)}">📄</button>
+                <button class="action-btn excluir" title="Excluir" data-action="del" data-id="${esc(l.id)}">✕</button>
             </td>
         </tr>`;
     }).join('');
@@ -304,12 +412,15 @@ function gerarBoleto(id) {
         Math.floor(Math.random() * 90000 + 10000) + ' ' +
         Math.floor(Math.random() * 90000 + 10000);
     const win = window.open('', '_blank');
-    win.document.write(`<html><head><title>Boleto - ${l.fornecedorCliente || ''}</title></head>
+    const cli = escapeHtml(l.fornecedorCliente || '—');
+const doc = escapeHtml(l.nrDocumento || l.id);
+const venc = escapeHtml(formatDate(l.dtVencimento));
+win.document.write(`<html><head><title>Boleto - ${cli}</title></head>
 <body style="font-family:Arial;padding:30px;">
 <h2>Boleto (Banco do Brasil)</h2>
-<p><strong>Cliente:</strong> ${l.fornecedorCliente || '—'}</p>
-<p><strong>Documento:</strong> ${l.nrDocumento || l.id}</p>
-<p><strong>Vencimento:</strong> ${formatDate(l.dtVencimento)}</p>
+<p><strong>Cliente:</strong> ${cli}</p>
+<p><strong>Documento:</strong> ${doc}</p>
+<p><strong>Vencimento:</strong> ${venc}</p>
 <p><strong>Valor:</strong> ${formatCurrency(l.valor)}</p>
 <p style="letter-spacing:2px;font-size:16px;border:1px dashed #000;padding:12px;display:inline-block;">${linha}</p>
 <p><small>Documento gerado para teste — integração com boleto real pendente.</small></p>
@@ -322,13 +433,17 @@ function gerarRecibo(id) {
     const l = cacheLancamentos.find(x => x.id === id);
     if (!l) return;
     const win = window.open('', '_blank');
-    win.document.write(`<html><head><title>Recibo - ${l.fornecedorCliente || ''}</title></head>
+    const forn = escapeHtml(l.fornecedorCliente || '—');
+const det = escapeHtml(l.detalhes || '—');
+const doc = escapeHtml(l.nrDocumento || l.id);
+const venc = escapeHtml(formatDate(l.dtVencimento));
+win.document.write(`<html><head><title>Recibo - ${forn}</title></head>
 <body style="font-family:Arial;padding:40px;max-width:600px;margin:auto;">
 <h2 style="text-align:center;">RECIBO</h2>
-<p>Recebemos de <strong>${l.fornecedorCliente || '—'}</strong> a importância de
+<p>Recebemos de <strong>${forn}</strong> a importância de
 <strong style="font-size:18px;">${formatCurrency(l.vlrPago || l.valor)}</strong>
-referente a <strong>${l.detalhes || '—'}</strong>.</p>
-<p>Documento nº ${l.nrDocumento || l.id} — Vencimento ${formatDate(l.dtVencimento)}.</p>
+referente a <strong>${det}</strong>.</p>
+<p>Documento nº ${doc} — Vencimento ${venc}.</p>
 <p style="margin-top:60px;text-align:center;">______________________________<br>LevvFinn</p>
 <p style="margin-top:30px;font-size:12px;color:#666;">Emitido em ${formatDate(new Date())}.</p>
 </body></html>`);

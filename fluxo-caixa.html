@@ -79,8 +79,17 @@
                         </tbody>
                     </table>
                 </div>
+            <section class="content-section" style="margin-top:24px;">
+                <div class="section-header"><h2>Resumo Contábil</h2>
+                    <select id="resumoPeriodo" class="period-selector">
+                        <option value="7">Semana</option>
+                        <option value="30" selected>Mês</option>
+                        <option value="90">Trimestre</option>
+                        <option value="365">Ano</option>
+                    </select>
+                </div>
+                <div id="resumoContabil" style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;"></div>
             </section>
-        </main>
     </div>
 
     <div id="modalLancamento" class="modal" style="display:none;">

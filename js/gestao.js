@@ -2,7 +2,7 @@
 import { auth, db } from './auth.js';
 import {
     validateCPF, validateCNPJ, validateEmail, validatePhone, validateNomeCompleto,
-    maskCPF, maskCNPJ, maskPhone, buscarCEP, registrarAuditoria
+    maskCPF, maskCNPJ, maskPhone, buscarCEP, registrarAuditoria, escapeHtml
 } from './utils.js';
 
 // Definição de entidades e campos
@@ -30,15 +30,22 @@ const ENTIDADES = {
         ]
     },
     'centros-custo': {
-        titulo: 'Centro de Custo', colunas: ['nome', 'responsavel'],
-        campos: [{ k: 'nome', label: 'Nome *', req: true }, { k: 'responsavel', label: 'Responsável' }]
-    },
-    'plano-contas': {
-        titulo: 'Plano de Conta', colunas: ['codigo', 'nome', 'tipo'],
+        titulo: 'Centro de Custo', colunas: ['codigo', 'nome', 'status'],
         campos: [
             { k: 'codigo', label: 'Código *', req: true },
+            { k: 'nome', label: 'Descrição *', req: true },
+            { k: 'status', label: 'Status', select: ['Ativo', 'Inativo'] }
+        ]
+    },
+    'plano-contas': {
+        titulo: 'Plano de Conta', colunas: ['codigo', 'ordem', 'nome', 'vinculacao', 'contaContabil', 'status'],
+        campos: [
+            { k: 'codigo', label: 'Código *', req: true },
+            { k: 'ordem', label: 'Ordem' },
             { k: 'nome', label: 'Nome *', req: true },
-            { k: 'tipo', label: 'Tipo', select: ['Receita', 'Despesa', 'Ativo', 'Passivo'] }
+            { k: 'vinculacao', label: 'Vinculação', select: ['A Receber', 'A Pagar', 'Ambos'] },
+            { k: 'contaContabil', label: 'Conta Contábil' },
+            { k: 'status', label: 'Status', select: ['Ativo', 'Inativo'] }
         ]
     },
     'correntistas': {
@@ -147,7 +154,7 @@ function render() {
     if (!body) return;
     if (!cache.length) { body.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum registro</td></tr>'; return; }
     body.innerHTML = cache.map(r => `<tr>
-        ${cfg().colunas.map(c => `<td>${r[c] || '—'}</td>`).join('')}
+        ${cfg().colunas.map(c => `<td>${escapeHtml(r[c]) || '—'}</td>`).join('')}
         <td>
             <button class="action-btn editar" data-a="edit" data-id="${r.id}">✎</button>
             <button class="action-btn excluir" data-a="del" data-id="${r.id}">✕</button>

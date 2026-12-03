@@ -2,7 +2,7 @@
 import { auth, db } from './auth.js';
 import {
     SITUACOES, getStatusClass, formatCurrency, formatDate, toISODate,
-    gerarParcelas, uid, registrarAuditoria
+    gerarParcelas, uid, registrarAuditoria, escapeHtml
 } from './utils.js';
 
 let cacheLancamentos = [];
@@ -41,7 +41,14 @@ function popularSituacoes() {
 }
 
 function initEventListeners() {
-    document.getElementById('btnNovo')?.addEventListener('click', () => abrirModal());
+    document.querySelectorAll('.tab-btn').forEach(b => {
+        b.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(x => x.classList.remove('active'));
+            b.classList.add('active');
+            document.querySelectorAll('.tab-panel').forEach(p => p.style.display = 'none');
+            document.getElementById('tab-' + b.dataset.tab).style.display = 'block';
+        });
+    });
     document.getElementById('modalClose')?.addEventListener('click', fecharModal);
     document.getElementById('btnCancelar')?.addEventListener('click', fecharModal);
     document.getElementById('formLancamento')?.addEventListener('submit', salvarLancamento);
@@ -49,15 +56,95 @@ function initEventListeners() {
     document.getElementById('situacaoFilter')?.addEventListener('change', renderTabela);
     document.getElementById('fornecedorFilter')?.addEventListener('change', renderTabela);
     document.getElementById('periodFilter')?.addEventListener('change', renderTabela);
+    document.getElementById('searchFilter')?.addEventListener('input', renderTabela);
 
     document.getElementById('selectAllLote')?.addEventListener('change', (e) => {
         document.querySelectorAll('.lote-checkbox').forEach(cb => cb.checked = e.target.checked);
     });
 
-    document.getElementById('btnBaixaLote')?.addEventListener('click', baixaLote);
+    document.getElementById('btnBaixaLote')?.addEventListener('click', abrirBaixaLote);
+    document.getElementById('modalBaixaLoteClose')?.addEventListener('click', () => { document.getElementById('modalBaixaLote').style.display = 'none'; });
+    document.getElementById('baixaCancelar')?.addEventListener('click', () => { document.getElementById('modalBaixaLote').style.display = 'none'; });
+    document.getElementById('baixaConfirmar')?.addEventListener('click', confirmarBaixaLote);
+    document.getElementById('baixaSelectAll')?.addEventListener('change', (e) => {
+        document.querySelectorAll('.baixa-cb').forEach(c => c.checked = e.target.checked);
+    });
     document.getElementById('btnExcluirLote')?.addEventListener('click', excluirLote);
-    document.getElementById('btnGerarLote')?.addEventListener('click', gerarEmLote);
-    document.getElementById('btnSolicitar')?.addEventListener('click', solicitarPagamento);
+    const anexosBox = document.querySelector('#tab-anexos > div');
+    if (anexosBox) {
+        anexosBox.addEventListener('dragover', (e) => { e.preventDefault(); anexosBox.style.borderColor = 'var(--primary-color)'; });
+        anexosBox.addEventListener('dragleave', () => { anexosBox.style.borderColor = 'var(--border)'; });
+        anexosBox.addEventListener('drop', (e) => {
+            e.preventDefault(); anexosBox.style.borderColor = 'var(--border)';
+            const files = Array.from(e.dataTransfer.files || []);
+            if (files.length) {
+                const hist = document.getElementById('anexosHistorico');
+                hist.innerHTML = files.map(f => `<div>📎 ${escapeHtml(f.name)} (${(f.size/1024).toFixed(0)} KB)</div>`).join('');
+            }
+        });
+    }
+    document.addEventListener('paste', (e) => {
+        const items = Array.from(e.clipboardData?.items || []);
+        const files = items.filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+        if (files.length && document.getElementById('modalLancamento').style.display === 'flex') {
+            const hist = document.getElementById('anexosHistorico');
+            hist.innerHTML = files.map(f => `<div>📎 ${escapeHtml(f.name || 'colado')} (${(f.size/1024).toFixed(0)} KB)</div>`).join('');
+        }
+    }); 
+    document.getElementById('anexoInput')?.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        const hist = document.getElementById('anexosHistorico');
+        if (!files.length) return;
+        const lines = [];
+        for (const f of files) {
+            let extra = '';
+            if (f.type.startsWith('image/') && window.jsQR) {
+                try {
+                    const bmp = await createImageBitmap(f);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = bmp.width; canvas.height = bmp.height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(bmp, 0, 0);
+                    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const code = window.jsQR(img.data, img.width, img.height);
+                    if (code?.data) extra = ` — CB: ${escapeHtml(code.data)}`;
+                } catch (_) {}
+            }
+            lines.push(`<div>📎 ${escapeHtml(f.name)} (${(f.size/1024).toFixed(0)} KB)${extra}</div>`);
+        }
+        hist.innerHTML = lines.join('');
+    });
+    document.getElementById('btnVerFaturas')?.addEventListener('click', abrirVerFaturas);
+    document.getElementById('modalVerFaturasClose')?.addEventListener('click', () => { document.getElementById('modalVerFaturas').style.display = 'none'; });
+    document.getElementById('btnGerarLote')?.addEventListener('click', () => { document.getElementById('modalGerarLote').style.display = 'flex'; });
+    document.getElementById('modalGerarLoteClose')?.addEventListener('click', () => { document.getElementById('modalGerarLote').style.display = 'none'; });
+    document.getElementById('glCancelar')?.addEventListener('click', () => { document.getElementById('modalGerarLote').style.display = 'none'; });
+    document.getElementById('glPreviewBtn')?.addEventListener('click', previewParcelas);
+    document.getElementById('glGerar')?.addEventListener('click', gerarParcelasLote);
+    document.getElementById('modalCartaoClose')?.addEventListener('click', () => { document.getElementById('modalCartao').style.display = 'none'; });
+    document.getElementById('ccCancelar')?.addEventListener('click', () => { document.getElementById('modalCartao').style.display = 'none'; });
+    document.getElementById('ccAddParcela')?.addEventListener('click', () => {
+        const row = document.createElement('tr');
+        row.innerHTML = `<td><input placeholder="1/10"></td><td><input type="date"></td><td><input></td><td><input></td><td><input></td><td><input></td><td><input type="number" step="0.01"></td>`;
+        document.getElementById('ccParcelasBody').appendChild(row);
+    });
+    document.getElementById('ccSalvar')?.addEventListener('click', async () => {
+        try {
+            const data = {
+                tipo: 'cartao', dtVencimento: document.getElementById('ccVenc').value,
+                dtLancamento: document.getElementById('ccLanc').value,
+                valor: Number(document.getElementById('ccValor').value) || 0,
+                conta: document.getElementById('ccBanco').value,
+                correntista: document.getElementById('ccCorr').value,
+                situacao: 'A Pagar', criadoEm: new Date().toISOString()
+            };
+            await db.collection('lancamentos').add(data);
+            await loadLancamentos();
+            renderTabela();
+            document.getElementById('modalCartao').style.display = 'none';
+            alert('Fatura salva.');
+        } catch (e) { alert('Erro: ' + e.message); }
+    });
 }
 
 async function loadLaunches() {
@@ -80,6 +167,108 @@ async function loadLaunches() {
     }
 }
 
+function abrirBaixaLote() {
+    const body = document.getElementById('baixaBody');
+    const abertos = cacheLancamentos.filter(l => ['A Pagar', 'Vencido', 'A Receber'].includes(l.situacao || 'A Pagar'));
+    body.innerHTML = abertos.map(l => `<tr>
+        <td><input type="checkbox" class="baixa-cb" data-id="${escapeHtml(l.id)}"></td>
+        <td>${formatDate(l.dtVencimento)}</td>
+        <td>${escapeHtml(l.fornecedorCliente) || '—'}</td>
+        <td>${escapeHtml(l.detalhes) || '—'}</td>
+        <td>${formatCurrency(l.valor)}</td>
+        <td>${escapeHtml(l.situacao || 'A Pagar')}</td>
+    </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhuma parcela em aberto</td></tr>';
+    document.getElementById('modalBaixaLote').style.display = 'flex';
+}
+
+async function confirmarBaixaLote() {
+    const ids = Array.from(document.querySelectorAll('.baixa-cb:checked')).map(c => c.dataset.id);
+    if (!ids.length) { alert('Selecione ao menos uma parcela.'); return; }
+    const conta = document.getElementById('baixaConta').value;
+    const dt = document.getElementById('baixaDt').value;
+    const vlr = Number(document.getElementById('baixaVlr').value) || 0;
+    const multa = Number(document.getElementById('baixaMulta').value) || 0;
+    const juros = Number(document.getElementById('baixaJuros').value) || 0;
+    const desc = Number(document.getElementById('baixaDesc').value) || 0;
+    try {
+        for (const id of ids) {
+            await db.collection('lancamentos').doc(id).update({
+                situacao: 'Pago', conta, dtPagamento: dt, vlrPago: vlr, multa, juros, desconto: desc
+            });
+        }
+        await loadLancamentos();
+        renderTabela();
+        document.getElementById('modalBaixaLote').style.display = 'none';
+        alert('Baixa realizada.');
+    } catch (e) { alert('Erro: ' + e.message); }
+}
+
+function previewParcelas() {
+    const qtd = parseInt(document.getElementById('glQtd').value) || 1;
+    const valorTotal = Number(document.getElementById('glValor').value) || 0;
+    const vlrParc = Number(document.getElementById('glVlrParc').value) || (valorTotal / qtd);
+    const venc0 = new Date(document.getElementById('glVenc').value || Date.now());
+    const desc = document.getElementById('glDesc').value || '';
+    const ident = document.getElementById('glIdent').checked;
+    const body = document.getElementById('glPreviewBody');
+    body.innerHTML = '';
+    for (let i = 0; i < qtd; i++) {
+        const d = new Date(venc0); d.setMonth(d.getMonth() + i);
+        const parcLabel = ident ? `${i + 1}/${qtd}` : '';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td><input type="date" value="${d.toISOString().slice(0, 10)}" class="gl-venc"></td>
+            <td><input value="${escapeHtml(desc)}" class="gl-desc"></td>
+            <td><input value="${parcLabel}" class="gl-parc"></td>
+            <td><input type="number" step="0.01" value="${vlrParc.toFixed(2)}" class="gl-valor"></td>`;
+        body.appendChild(tr);
+    }
+}
+
+async function gerarParcelasLote() {
+    const rows = document.querySelectorAll('#glPreviewBody tr');
+    if (!rows.length) { alert('Gere a pré-visualização primeiro.'); return; }
+    const plano = document.getElementById('glPlano').value;
+    const centro = document.getElementById('glCentro').value;
+    const forn = document.getElementById('glForn').value;
+    const corr = document.getElementById('glCorr').value;
+    const emissao = document.getElementById('glEmissao').value;
+    try {
+        const batch = db.batch();
+        rows.forEach(tr => {
+            const venc = tr.querySelector('.gl-venc').value;
+            const desc = tr.querySelector('.gl-desc').value;
+            const parc = tr.querySelector('.gl-parc').value;
+            const valor = Number(tr.querySelector('.gl-valor').value) || 0;
+            const ref = db.collection('lancamentos').doc();
+            batch.set(ref, {
+                tipo: 'pagamento', situacao: 'A Pagar', dtVencimento: venc, dtEmissao: emissao,
+                fornecedorCliente: forn, detalhes: desc, valor, planoConta: plano, centroCusto: centro,
+                correntista: corr, parcela: parc, criadoEm: new Date().toISOString()
+            });
+        });
+        await batch.commit();
+        await loadLancamentos();
+        renderTabela();
+        document.getElementById('modalGerarLote').style.display = 'none';
+        alert('Parcelas geradas.');
+    } catch (e) { alert('Erro: ' + e.message); }
+}
+
+function abrirVerFaturas() {
+    const body = document.getElementById('faturasBody');
+    const cartoes = cacheLancamentos.filter(l => l.tipo === 'cartao' || l.tipo === 'Fatura Cartão' || (l.detalhes || '').toLowerCase().includes('fatura'));
+    body.innerHTML = cartoes.map(l => `<tr>
+        <td>${formatDate(l.dtVencimento)}</td>
+        <td>${escapeHtml(l.conta) || '—'}</td>
+        <td>${escapeHtml(l.correntista) || '—'}</td>
+        <td>${formatCurrency(l.valor)}</td>
+        <td>
+            <button class="action-btn excluir" data-id="${escapeHtml(l.id)}" onclick="excluirUm('${escapeHtml(l.id)}')">✕</button>
+        </td>
+    </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhuma fatura</td></tr>';
+    document.getElementById('modalVerFaturas').style.display = 'flex';
+}
+
 function renderTabela() {
     const tbody = document.getElementById('launchesTableBody');
     if (!tbody) return;
@@ -87,11 +276,19 @@ function renderTabela() {
     const situacao = document.getElementById('situacaoFilter')?.value || 'all';
     const fornecedor = document.getElementById('fornecedorFilter')?.value || 'all';
     const periodo = document.getElementById('periodFilter')?.value || '';
+    const busca = (document.getElementById('searchFilter')?.value || '').toLowerCase().trim();
 
     let lista = cacheLancamentos.slice();
     if (situacao !== 'all') lista = lista.filter(l => (l.situacao || 'A Pagar') === situacao);
     if (fornecedor !== 'all') lista = lista.filter(l => l.fornecedorCliente === fornecedor);
     if (periodo) lista = lista.filter(l => (l.dtVencimento || '').slice(0, 10) === periodo);
+    if (busca) {
+        lista = lista.filter(l => {
+            const blob = [l.dtVencimento, l.dtEmissao, l.dtPagamento, l.fornecedorCliente, l.detalhes, l.valor, l.planoConta, l.centroCusto, l.conta, l.situacao, l.nrDocumento]
+                .map(v => v == null ? '' : String(v)).toLowerCase().join(' ');
+            return blob.includes(busca);
+        });
+    }
 
     if (!lista.length) {
         tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum lançamento encontrado</td></tr>';
@@ -100,28 +297,29 @@ function renderTabela() {
 
     tbody.innerHTML = lista.map(l => {
         const situacao = l.situacao || 'A Pagar';
+        const esc = escapeHtml;
         return `<tr>
-            <td><input type="checkbox" class="lote-checkbox" data-id="${l.id}"></td>
-            <td><span class="status-badge ${getStatusClass(situacao)}">${situacao}</span></td>
+            <td><input type="checkbox" class="lote-checkbox" data-id="${esc(l.id)}"></td>
+            <td><span class="status-badge ${getStatusClass(situacao)}">${esc(situacao)}</span></td>
             <td>${formatDate(l.dtVencimento)}</td>
-            <td>${l.fornecedorCliente || '—'}</td>
-            <td>${l.detalhes || '—'}${l.parcela ? ` <small>(${l.parcela}/${l.parcelaTotal})</small>` : ''}</td>
+            <td>${esc(l.fornecedorCliente) || '—'}</td>
+            <td>${esc(l.detalhes) || '—'}${l.parcela ? ` <small>(${esc(l.parcela)}/${esc(l.parcelaTotal)})</small>` : ''}</td>
             <td>${formatCurrency(l.valor)}</td>
-            <td>${l.correntista || '—'}</td>
-            <td>${l.conta || '—'}</td>
-            <td>${l.planoConta || '—'}</td>
-            <td>${l.centroCusto || '—'}</td>
+            <td>${esc(l.correntista) || '—'}</td>
+            <td>${esc(l.conta) || '—'}</td>
+            <td>${esc(l.planoConta) || '—'}</td>
+            <td>${esc(l.centroCusto) || '—'}</td>
             <td>${l.anexos === 'sim' ? '📎 Sim' : 'Não'}</td>
-            <td>${l.nrDocumento || '—'}</td>
+            <td>${esc(l.nrDocumento) || '—'}</td>
             <td>${l.dtPagamento ? formatDate(l.dtPagamento) : '—'}</td>
             <td>${l.vlrPago ? formatCurrency(l.vlrPago) : '—'}</td>
-            <td>${l.criadoPor || '—'}</td>
+            <td>${esc(l.criadoPor) || '—'}</td>
             <td>${formatDate(l.dtEmissao)}</td>
             <td>${formatDate(l.criadoEm)}</td>
             <td>
-                <button class="action-btn editar" title="Editar" data-action="edit" data-id="${l.id}">✎</button>
-                <button class="action-btn editar" title="Recibo" data-action="recibo" data-id="${l.id}">📄</button>
-                <button class="action-btn excluir" title="Excluir" data-action="del" data-id="${l.id}">✕</button>
+                <button class="action-btn editar" title="Editar" data-action="edit" data-id="${esc(l.id)}">✎</button>
+                <button class="action-btn editar" title="Recibo" data-action="recibo" data-id="${esc(l.id)}">📄</button>
+                <button class="action-btn excluir" title="Excluir" data-action="del" data-id="${esc(l.id)}">✕</button>
             </td>
         </tr>`;
     }).join('');
@@ -184,6 +382,7 @@ async function salvarLancamento(e) {
         centroCusto: document.getElementById('centroCusto').value.trim(),
         nrDocumento: document.getElementById('nrDocumento').value.trim(),
         anexos: document.getElementById('anexos').value,
+        rateio: document.getElementById('rateioInfo').value.trim(),
         dtPagamento: document.getElementById('dtPagamento').value,
         vlrPago: parseFloat(document.getElementById('vlrPago').value) || 0,
         criadoPor: localStorage.getItem('userEmail') || '—',
@@ -319,16 +518,38 @@ async function solicitarPagamento() {
 function gerarRecibo(id) {
     const l = cacheLancamentos.find(x => x.id === id);
     if (!l) return;
+    const forn = escapeHtml(l.fornecedorCliente || '—');
+    const det = escapeHtml(l.detalhes || '—');
+    const doc = escapeHtml(l.nrDocumento || l.id);
+    const venc = escapeHtml(formatDate(l.dtVencimento));
+    const valor = formatCurrency(l.vlrPago || l.valor);
     const win = window.open('', '_blank');
-    win.document.write(`<html><head><title>Recibo - ${l.fornecedorCliente || ''}</title></head>
-<body style="font-family:Arial;padding:40px;max-width:600px;margin:auto;">
-<h2 style="text-align:center;">RECIBO</h2>
-<p>Recebemos de <strong>${l.fornecedorCliente || '—'}</strong> a importância de
-<strong style="font-size:18px;">${formatCurrency(l.vlrPago || l.valor)}</strong>
-referente a <strong>${l.detalhes || '—'}</strong>.</p>
-<p>Documento nº ${l.nrDocumento || l.id} — Vencimento ${formatDate(l.dtVencimento)}.</p>
-<p style="margin-top:60px;text-align:center;">______________________________<br>LevvFinn</p>
+    win.document.write(`<!DOCTYPE html><html><head><title>Recibo - ${forn}</title>
+<style>body{font-family:Arial;padding:40px;max-width:640px;margin:auto;} h2{text-align:center;}
+.btn{margin:8px;padding:8px 14px;cursor:pointer;}</style></head>
+<body>
+<h2>RECIBO DE PAGAMENTO</h2>
+<p><strong>Prestador:</strong> <input id="prestador" value="LevvFinn" style="border:none;border-bottom:1px solid #999;width:60%;"></p>
+<p><strong>Recebedor:</strong> ${forn}</p>
+<p>Recebemos a importância de <strong style="font-size:18px;">${valor}</strong> referente a <strong>${det}</strong>.</p>
+<p>Documento nº ${doc} — Vencimento ${venc}.</p>
+<p>Data de pagamento: <input type="date" id="dtPag" value="${new Date().toISOString().slice(0,10)}"></p>
+<p style="margin-top:60px;text-align:center;">______________________________<br>Assinatura</p>
 <p style="margin-top:30px;font-size:12px;color:#666;">Emitido em ${formatDate(new Date())}.</p>
+<div style="text-align:center;margin-top:20px;">
+<button class="btn" onclick="window.print()">Imprimir / PDF</button>
+<button class="btn" onclick="baixarWord()">Baixar Word</button>
+</div>
+<script>
+function baixarWord(){
+  const html = document.documentElement.outerHTML;
+  const blob = new Blob(['\\ufeff', html], {type:'application/msword'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'recibo.doc';
+  a.click();
+}
+</script>
 </body></html>`);
     win.document.close();
 }

@@ -44,6 +44,7 @@
 
             <section class="content-section">
                 <div class="toolbar">
+                    <input type="text" id="searchFilter" class="period-selector" placeholder="Buscar por data, fornecedor, detalhes, valor, plano, centro, conta, situação, nº doc..." style="flex:1;min-width:260px;">
                     <select id="situacaoFilter" class="period-selector">
                         <option value="all">Todas as situações</option>
                     </select>
@@ -52,10 +53,11 @@
                     </select>
                     <input type="date" id="periodFilter" class="period-selector" title="Filtrar por vencimento">
                     <div class="toolbar-actions">
-                        <button class="btn-secondary" id="btnSolicitar">Solicitar pagamento</button>
                         <button class="btn-secondary" id="btnBaixaLote">Baixar selecionados</button>
                         <button class="btn-secondary" id="btnExcluirLote">Excluir selecionados</button>
                         <button class="btn-secondary" id="btnGerarLote">Gerar em lote</button>
+                        <button class="btn-secondary" id="btnCartao">Fatura Cartão</button>
+                        <button class="btn-secondary" id="btnVerFaturas">Ver Faturas</button>
                     </div>
                 </div>
 
@@ -94,13 +96,19 @@
 
     <!-- Modal de Lançamento -->
     <div id="modalLancamento" class="modal" style="display:none;">
-        <div class="modal-box">
+        <div class="modal-box" style="max-width:900px;">
             <div class="modal-header">
                 <h2 id="modalTitle">Novo Lançamento</h2>
                 <button class="modal-close" id="modalClose">×</button>
             </div>
+            <div class="modal-tabs" style="display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:16px;">
+                <button type="button" class="tab-btn active" data-tab="lanc">Lançamento</button>
+                <button type="button" class="tab-btn" data-tab="rateio">Rateio de Despesas</button>
+                <button type="button" class="tab-btn" data-tab="anexos">Arquivos Anexados</button>
+            </div>
             <form id="formLancamento">
                 <input type="hidden" id="docId">
+                <div class="tab-panel" id="tab-lanc">
                 <div class="form-grid">
                     <div class="form-group">
                         <label for="situacao">Situação *</label>
@@ -170,6 +178,17 @@
                         <input type="number" id="nParcelas" min="1" value="1">
                     </div>
                 </div>
+                </div>
+                <div class="tab-panel" id="tab-rateio" style="display:none;">
+                    <div class="form-group"><label>Rateio de Despesas</label><textarea id="rateioInfo" rows="4" style="width:100%;"></textarea></div>
+                </div>
+                <div class="tab-panel" id="tab-anexos" style="display:none;">
+                    <div style="border:2px dashed var(--border);border-radius:10px;padding:20px;text-align:center;margin-bottom:12px;">
+                        <p style="color:var(--text-medium);">Arraste, cole (Ctrl+V) ou selecione arquivos</p>
+                        <input type="file" id="anexoInput" multiple style="margin-top:8px;">
+                    </div>
+                    <div id="anexosHistorico" style="color:var(--text-medium);font-size:13px;">Nenhum anexo.</div>
+                </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-secondary" id="btnCancelar">Cancelar</button>
                     <button type="submit" class="btn-primary">Salvar</button>
@@ -178,7 +197,117 @@
         </div>
     </div>
 
-    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>
+    <!-- Modal Baixa em Lote -->
+    <div id="modalBaixaLote" class="modal" style="display:none;">
+        <div class="modal-box" style="max-width:900px;">
+            <div class="modal-header">
+                <h2>Baixa em Lote</h2>
+                <button class="modal-close" id="modalBaixaLoteClose">×</button>
+            </div>
+            <div class="toolbar">
+                <input type="text" id="baixaSearch" class="period-selector" placeholder="Buscar..." style="flex:1;">
+                <select id="baixaSituacao" class="period-selector"><option value="all">Todas</option></select>
+            </div>
+            <div class="table-wrapper" style="max-height:320px;overflow:auto;">
+                <table class="data-table">
+                    <thead><tr><th><input type="checkbox" id="baixaSelectAll"></th><th>Vencimento</th><th>Fornecedor</th><th>Detalhes</th><th>Valor</th><th>Situação</th></tr></thead>
+                    <tbody id="baixaBody"></tbody>
+                </table>
+            </div>
+            <div class="form-grid" style="margin-top:16px;">
+                <div class="form-group"><label>Conta</label><input type="text" id="baixaConta"></div>
+                <div class="form-group"><label>Data Pagamento</label><input type="date" id="baixaDt"></div>
+                <div class="form-group"><label>Valor Pago</label><input type="number" id="baixaVlr" step="0.01"></div>
+                <div class="form-group"><label>Multa</label><input type="number" id="baixaMulta" step="0.01" value="0"></div>
+                <div class="form-group"><label>Juros</label><input type="number" id="baixaJuros" step="0.01" value="0"></div>
+                <div class="form-group"><label>Desconto</label><input type="number" id="baixaDesc" step="0.01" value="0"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" id="baixaCancelar">Cancelar</button>
+                <button type="button" class="btn-primary" id="baixaConfirmar">Confirmar Baixa</button>
+            </div>
+        </div>
+    </div>
+    <!-- Modal Fatura Cartão -->
+    <div id="modalCartao" class="modal" style="display:none;">
+        <div class="modal-box" style="max-width:900px;">
+            <div class="modal-header">
+                <h2>Fatura de Cartão de Crédito</h2>
+                <button class="modal-close" id="modalCartaoClose">×</button>
+            </div>
+            <div class="form-grid">
+                <div class="form-group"><label>Data de Vencimento</label><input type="date" id="ccVenc"></div>
+                <div class="form-group"><label>Data de Lançamento</label><input type="date" id="ccLanc"></div>
+                <div class="form-group"><label>Valor Total</label><input type="number" id="ccValor" step="0.01"></div>
+                <div class="form-group"><label>Banco Vinculado</label><input type="text" id="ccBanco"></div>
+                <div class="form-group"><label>Correntista</label><input type="text" id="ccCorr"></div>
+            </div>
+            <h3 style="margin:12px 0;">Parcelas da Fatura</h3>
+            <div class="table-wrapper" style="max-height:240px;overflow:auto;">
+                <table class="data-table">
+                    <thead><tr><th>Parcelamento</th><th>Data Compra</th><th>Fornecedor</th><th>Descrição</th><th>Plano de Conta</th><th>Centro de Custo</th><th>Valor</th></tr></thead>
+                    <tbody id="ccParcelasBody"></tbody>
+                </table>
+            </div>
+            <button type="button" class="btn-secondary" id="ccAddParcela" style="margin-top:8px;">+ Adicionar Parcela</button>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" id="ccCancelar">Cancelar</button>
+                <button type="button" class="btn-primary" id="ccSalvar">Salvar Fatura</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Geração em Lote -->
+    <div id="modalGerarLote" class="modal" style="display:none;">
+        <div class="modal-box" style="max-width:950px;">
+            <div class="modal-header">
+                <h2>Geração em Lote de Parcelas</h2>
+                <button class="modal-close" id="modalGerarLoteClose">×</button>
+            </div>
+            <div class="form-grid">
+                <div class="form-group"><label>1ª Vencimento</label><input type="date" id="glVenc"></div>
+                <div class="form-group"><label>Emissão</label><input type="date" id="glEmissao"></div>
+                <div class="form-group"><label>Plano de Conta</label><input type="text" id="glPlano"></div>
+                <div class="form-group"><label>Centro de Custo</label><input type="text" id="glCentro"></div>
+                <div class="form-group"><label>Fornecedor</label><input type="text" id="glForn"></div>
+                <div class="form-group"><label>Descrição</label><input type="text" id="glDesc"></div>
+                <div class="form-group"><label>Valor Total</label><input type="number" id="glValor" step="0.01"></div>
+                <div class="form-group"><label>Qtd Parcelas</label><input type="number" id="glQtd" min="1" value="1"></div>
+                <div class="form-group"><label>Valor por Parcela</label><input type="number" id="glVlrParc" step="0.01"></div>
+                <div class="form-group"><label>Identificação (ex 1/10)</label><input type="checkbox" id="glIdent"></div>
+                <div class="form-group"><label>Correntista</label><input type="text" id="glCorr"></div>
+            </div>
+            <button type="button" class="btn-secondary" id="glPreviewBtn" style="margin:12px 0;">Pré-visualizar Parcelas</button>
+            <div class="table-wrapper" style="max-height:260px;overflow:auto;">
+                <table class="data-table">
+                    <thead><tr><th>Vencimento</th><th>Descrição</th><th>Parcela</th><th>Valor</th></tr></thead>
+                    <tbody id="glPreviewBody"></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" id="glCancelar">Cancelar</button>
+                <button type="button" class="btn-primary" id="glGerar">Gerar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Ver Faturas -->
+    <div id="modalVerFaturas" class="modal" style="display:none;">
+        <div class="modal-box" style="max-width:900px;">
+            <div class="modal-header">
+                <h2>Faturas de Cartão</h2>
+                <button class="modal-close" id="modalVerFaturasClose">×</button>
+            </div>
+            <div class="table-wrapper" style="max-height:360px;overflow:auto;">
+                <table class="data-table">
+                    <thead><tr><th>Vencimento</th><th>Banco</th><th>Correntista</th><th>Valor</th><th>Ações</th></tr></thead>
+                    <tbody id="faturasBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
     <script type="module" src="js/contas-pagar.js"></script>

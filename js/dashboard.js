@@ -1,6 +1,6 @@
 // LevvFinn - Dashboard Executivo (KPIs, gráficos, tabelas)
 import { auth, db } from './auth.js';
-import { formatCurrency, formatDate, getStatusClass } from './utils.js';
+import { formatCurrency, formatDate, getStatusClass, escapeHtml } from './utils.js';
 
 let charts = {};
 let cacheLanc = [];
@@ -44,18 +44,21 @@ function renderKPIs() {
     });
     const saldo = recebido - pago;
     const fluxo = receb - pag;
+    const empresa = localStorage.getItem('empresaNome') || 'Empresa';
     const cards = [
-        { label: 'Recebimentos', value: receb, color: 'var(--secondary-color)', icon: '📈' },
-        { label: 'Pagamentos', value: pag, color: 'var(--error-color)', icon: '📉' },
-        { label: 'Posição Bancária', value: saldo, color: 'var(--primary-color)', icon: '🏦' },
-        { label: 'Receitas Previstas', value: receb, color: 'var(--info-color)', icon: '📊' },
-        { label: 'Fluxo de Caixa', value: fluxo, color: fluxo >= 0 ? 'var(--secondary-color)' : 'var(--error-color)', icon: '💹' },
-        { label: 'Nº de Lançamentos', value: cacheLanc.length, color: 'var(--text-dark)', icon: '🗂️', raw: true }
+        { label: 'Recebimentos', value: receb, color: 'var(--secondary-color)', icon: '📈', sub: receb },
+        { label: 'Receitas Previstas', value: receb, color: 'var(--info-color)', icon: '📊', sub: receb },
+        { label: 'Fluxo de Caixa', value: fluxo, color: fluxo >= 0 ? 'var(--secondary-color)' : 'var(--error-color)', icon: '💹', sub: fluxo },
+        { label: 'Pagamentos', value: pag, color: 'var(--error-color)', icon: '📉', sub: pag },
+        { label: 'Posição Bancária', value: saldo, color: 'var(--primary-color)', icon: '🏦', sub: saldo },
+        { label: 'Nº de Lançamentos', value: cacheLanc.length, color: 'var(--text-dark)', icon: '🗂️', raw: true, sub: cacheLanc.length }
     ];
     grid.innerHTML = cards.map(c => `
-        <div class="kpi-card">
-            <div class="kpi-header"><span>${c.icon} ${c.label}</span></div>
-            <div class="kpi-setup" style="color:${c.color};">${c.raw ? c.value : formatCurrency(c.value)}</div>
+        <div class="kpi-card" style="text-align:center;">
+            <div class="kpi-header" style="justify-content:center;"><span>${c.icon} ${c.label}</span></div>
+            <div class="kpi-setup" style="color:${c.color};text-align:center;">${c.raw ? c.value : formatCurrency(c.value)}</div>
+            <div style="margin-top:8px;font-size:11px;color:var(--text-medium);">${escapeHtml(empresa)}</div>
+            <div style="font-size:12px;font-weight:600;color:var(--text-dark);">${c.raw ? c.sub : formatCurrency(c.sub)}</div>
         </div>`).join('');
 }
 
@@ -118,16 +121,18 @@ function renderMovements() {
         const db = new Date(b.dtVencimento || b.dtLancamento || b.criadoEm);
         return db - da;
     }).slice(0, 10);
-    if (!lista.length) { body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum lançamento</td></tr>'; return; }
+    if (!lista.length) { body.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum lançamento</td></tr>'; return; }
     body.innerHTML = lista.map(l => {
         const s = l.situacao || 'A Pagar';
+        const esc = escapeHtml;
         return `<tr>
             <td>${formatDate(l.dtVencimento || l.dtLancamento)}</td>
             <td>${tipoReceita(l.tipo) ? 'Receita' : 'Pagamento'}</td>
-            <td>${l.detalhes || l.descricao || '—'}${l.parcela ? ` <small>(${l.parcela})</small>` : ''}</td>
-            <td>${l.fornecedorCliente || '—'}</td>
+            <td>${esc(l.detalhes || l.descricao) || '—'}${l.parcela ? ` <small>(${esc(l.parcela)})</small>` : ''}</td>
+            <td>${esc(l.fornecedorCliente) || '—'}</td>
+            <td>${escapeHtml(localStorage.getItem('empresaNome') || '—')}</td>
             <td>${formatCurrency(l.valor)}</td>
-            <td><span class="status-badge ${getStatusClass(s)}">${s}</span></td>
+            <td><span class="status-badge ${getStatusClass(s)}">${esc(s)}</span></td>
         </tr>`;
     }).join('');
 }
@@ -139,15 +144,17 @@ function renderUpcoming() {
         .filter(l => ['A Pagar', 'A Receber', 'Previsão', 'Vencido'].includes(l.situacao))
         .sort((a, b) => new Date(a.dtVencimento || a.criadoEm) - new Date(b.dtVencimento || b.criadoEm))
         .slice(0, 8);
-    if (!lista.length) { body.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum vencimento próximo</td></tr>'; return; }
+    if (!lista.length) { body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum vencimento próximo</td></tr>'; return; }
     body.innerHTML = lista.map(l => {
         const s = l.situacao || 'A Pagar';
+        const esc = escapeHtml;
         return `<tr>
             <td>${formatDate(l.dtVencimento)}</td>
-            <td>${l.detalhes || l.descricao || '—'}</td>
-            <td>${l.fornecedorCliente || '—'}</td>
+            <td>${esc(l.detalhes || l.descricao) || '—'}</td>
+            <td>${esc(l.fornecedorCliente) || '—'}</td>
+            <td>${escapeHtml(localStorage.getItem('empresaNome') || '—')}</td>
             <td>${formatCurrency(l.valor)}</td>
-            <td><span class="status-badge ${getStatusClass(s)}">${s}</span></td>
+            <td><span class="status-badge ${getStatusClass(s)}">${esc(s)}</span></td>
         </tr>`;
     }).join('');
 }

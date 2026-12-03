@@ -1,6 +1,6 @@
 // LevvFinn - Usuários (admin/root cria acessos via backend PHP)
 import { auth, db } from './auth.js';
-import { passwordStrength } from './utils.js';
+import { passwordStrength, escapeHtml } from './utils.js';
 
 let meuRole = null;
 
@@ -63,9 +63,9 @@ async function loadUsuarios() {
         body.innerHTML = snap.docs.map(d => {
             const u = d.data();
             return `<tr>
-                <td>${u.nome || '—'}</td>
-                <td>${u.email || '—'}</td>
-                <td><span class="status-badge ${cores[u.role] || 'status-baixado'}">${u.role || '—'}</span></td>
+                <td>${escapeHtml(u.nome) || '—'}</td>
+                <td>${escapeHtml(u.email) || '—'}</td>
+                <td><span class="status-badge ${cores[u.role] || 'status-baixado'}">${escapeHtml(u.role) || '—'}</span></td>
                 <td>${u.ativo === false ? 'Inativo' : 'Ativo'}</td>
             </tr>`;
         }).join('');

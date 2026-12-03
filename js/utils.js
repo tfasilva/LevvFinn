@@ -169,9 +169,12 @@ export function uid(prefix = '') {
 
 // ===================== AUDITORIA (LGPD) =====================
 // Registra alterações em "auditoria" para o relatório geral.
+// Importação dinâmica para evitar dependência circular com auth.js.
 export async function registrarAuditoria(acao, entidade, id, detalhes) {
     try {
-        await firebase.firestore().collection('auditoria').add({
+        const { db } = await import('./auth.js');
+        if (!db) return;
+        await db.collection('auditoria').add({
             uid: localStorage.getItem('userUid') || '',
             email: localStorage.getItem('userEmail') || '',
             acao: acao,
@@ -183,4 +186,15 @@ export async function registrarAuditoria(acao, entidade, id, detalhes) {
     } catch (e) {
         console.warn('Falha ao registrar auditoria:', e);
     }
+}
+
+// ===================== SANITIZAÇÃO (XSS) =====================
+export function escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }

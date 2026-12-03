@@ -1,6 +1,6 @@
 // LevvFinn - Fluxo de Caixa (entradas e saídas, manutenção)
 import { auth, db } from './auth.js';
-import { formatCurrency, formatDate, toISODate } from './utils.js';
+import { formatCurrency, formatDate, toISODate, escapeHtml } from './utils.js';
 
 let cacheMovimentos = [];
 
@@ -30,6 +30,7 @@ function initEventListeners() {
 
     document.getElementById('flowTypeFilter')?.addEventListener('change', renderTabela);
     document.getElementById('flowPeriodFilter')?.addEventListener('change', renderTabela);
+    document.getElementById('resumoPeriodo')?.addEventListener('change', renderResumo);
 }
 
 async function loadMovements() {
@@ -46,6 +47,7 @@ async function loadMovements() {
 
         cacheMovimentos = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
         renderTabela();
+        renderResumo();
     } catch (error) {
         console.error('Erro:', error);
         tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--error-color);">Erro ao carregar</td></tr>';
@@ -65,7 +67,7 @@ function renderTabela() {
 
     // Resumo
     let entradas = 0, saidas = 0;
-    cacheMovimentos.forEach(m => {
+    lista.forEach(m => {
         const v = Number(m.valor) || 0;
         if (m.tipo === 'entrada') entradas += v; else saidas += v;
     });
@@ -88,17 +90,18 @@ function renderTabela() {
     tbody.innerHTML = lista.map(m => {
         const t = m.tipo || 'entrada';
         const cls = t === 'entrada' ? 'status-pago' : 'status-vencido';
+        const esc = escapeHtml;
         return `<tr>
             <td>${formatDate(m.dtLancamento)}</td>
             <td><span class="status-badge ${cls}">${t === 'entrada' ? 'Entrada' : 'Saída'}</span></td>
-            <td>${m.categoria || '—'}</td>
-            <td>${m.descricao || '—'}</td>
+            <td>${esc(m.categoria) || '—'}</td>
+            <td>${esc(m.descricao) || '—'}</td>
             <td>${formatCurrency(m.valor)}</td>
-            <td>${m.formaPagamento || '—'}</td>
-            <td>${m.correntista || '—'}</td>
+            <td>${esc(m.formaPagamento) || '—'}</td>
+            <td>${esc(m.correntista) || '—'}</td>
             <td>
-                <button class="action-btn editar" data-action="edit" data-id="${m.id}" title="Editar">✎</button>
-                <button class="action-btn excluir" data-action="del" data-id="${m.id}" title="Excluir">✕</button>
+                <button class="action-btn editar" data-action="edit" data-id="${esc(m.id)}" title="Editar">✎</button>
+                <button class="action-btn excluir" data-action="del" data-id="${esc(m.id)}" title="Excluir">✕</button>
             </td>
         </tr>`;
     }).join('');
@@ -110,6 +113,31 @@ function renderTabela() {
             else excluirUm(id);
         });
     });
+}
+
+function renderResumo() {
+    const el = document.getElementById('resumoContabil');
+    if (!el) return;
+    const dias = parseInt(document.getElementById('resumoPeriodo')?.value || '30');
+    const inicio = new Date(); inicio.setDate(inicio.getDate() - dias);
+    const lista = cacheMovimentos.filter(m => {
+        const dt = m.dtLancamento || m.criadoEm;
+        return dt && new Date(dt) >= inicio;
+    });
+    let entradas = 0, saidas = 0;
+    const porCat = {};
+    lista.forEach(m => {
+        const v = Number(m.valor) || 0;
+        if (m.tipo === 'entrada') entradas += v; else saidas += v;
+        const c = m.categoria || 'Outros';
+        porCat[c] = (porCat[c] || 0) + v;
+    });
+    const saldo = entradas - saidas;
+    el.innerHTML = `
+        <div class="kpi-card"><div class="kpi-header"><span>Entradas</span></div><div class="kpi-setup" style="color:var(--secondary-color);">${formatCurrency(entradas)}</div></div>
+        <div class="kpi-card"><div class="kpi-header"><span>Saídas</span></div><div class="kpi-setup" style="color:var(--error-color);">${formatCurrency(saidas)}</div></div>
+        <div class="kpi-card"><div class="kpi-header"><span>Saldo</span></div><div class="kpi-setup" style="color:${saldo>=0?'var(--secondary-color)':'var(--error-color)'};">${formatCurrency(saldo)}</div></div>
+    ` + Object.entries(porCat).map(([k, v]) => `<div class="kpi-card"><div class="kpi-header"><span>${escapeHtml(k)}</span></div><div class="kpi-setup">${formatCurrency(v)}</div></div>`).join('');
 }
 
 function abrirModal(id) {

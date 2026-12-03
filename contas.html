@@ -126,6 +126,22 @@
         </div>
     </div>
 
+    <!-- Modal Extrato -->
+    <div id="modalExtrato" class="modal" style="display:none;">
+        <div class="modal-box" style="max-width:900px;">
+            <div class="modal-header">
+                <h2 id="extratoTitle">Extrato</h2>
+                <button class="modal-close" id="modalExtratoClose">×</button>
+            </div>
+            <div class="table-wrapper" style="max-height:400px;overflow:auto;">
+                <table class="data-table">
+                    <thead><tr><th>Data</th><th>Descrição</th><th>Tipo</th><th>Valor</th></tr></thead>
+                    <tbody id="extratoBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
