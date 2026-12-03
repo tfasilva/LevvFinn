@@ -1,6 +1,25 @@
 // LevvFinn - Autenticação Firebase
-// O Firebase SDK já está carregado no HTML (index.html)
+// O Firebase SDK (compat) já está carregado no HTML (index.html)
 // Este módulo usa o firebase global já disponível
+
+// === INICIALIZAÇÃO DO FIREBASE ===
+// Chaves públicas (seguras para exposição no navegador).
+// Substitua pelos valores reais do seu projeto Firebase.
+const firebaseConfig = {
+    apiKey: "SUA_API_KEY_PUBLICA_AQUI",
+    authDomain: "seu-projeto-id.firebaseapp.com",
+    projectId: "seu-projeto-id",
+    storageBucket: "seu-projeto-id.appspot.com",
+    messagingSenderId: "SEU_SENDER_ID_AQUI",
+    appId: "SEU_APP_ID_AQUI"
+};
+
+if (!firebase.apps.length) {
+    firebase.initializeApp(firebaseConfig);
+}
+
+export const auth = firebase.auth();
+export const db = firebase.firestore();
 
 // === FUNÇÕES DE AUTENTICAÇÃO ===
 
@@ -122,7 +141,7 @@ function esconderTelaPrimeiroAcesso() {
 }
 
 document.getElementById('formPrimeiroAcesso')?.addEventListener('submit', async (e) => {
-    e.preventventDefault();
+    e.preventDefault();
     
     const nomeEmpresa = document.getElementById('nomeEmpresa').value;
     const emailAdmin = document.getElementById('emailAdmin').value;
@@ -142,7 +161,7 @@ document.getElementById('formPrimeiroAcesso')?.addEventListener('submit', async 
     localStorage.setItem('adminEmail', emailAdmin);
     
     esconderTelaPrimeiroAcesso();
-    showError('✅ Empresa cadastrada! Faça o login para continuar.', 'success');
+    showToast('✅ Empresa cadastrada! Faça o login para continuar.', 'success');
     setTimeout(() => window.location.href = 'index.html', 2000);
 });
 
@@ -153,7 +172,10 @@ function cancelarPrimeiroAcesso() {
     }
 }
 
-function showError(message, type = 'error') {
+// === EVENTOS ===
+document.getElementById('loginForm')?.addEventListener('submit', handleLogin);
+
+function showToast(message, type = 'error') {
     const msgDiv = document.createElement('div');
     msgDiv.style = `
         position: fixed;
