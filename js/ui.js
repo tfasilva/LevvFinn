@@ -238,11 +238,41 @@
         });
     }
 
+    var GROUPS = [
+        { title: 'Visão Geral', hrefs: ['dashboard.html'] },
+        { title: 'Financeiro', hrefs: ['contas-pagar.html', 'contas-receber.html', 'fluxo-caixa.html', 'contas.html'] },
+        { title: 'Documentos', hrefs: ['documentos.html'] },
+        { title: 'Relatórios', hrefs: ['relatorios.html'] },
+        { title: 'Cadastros', hrefs: ['gestao.html'] },
+        { title: 'Administração', hrefs: ['usuarios.html', 'root.html', 'auditoria.html', 'configuracao.html'] }
+    ];
+
+    function groupNav() {
+        var ul = document.querySelector('.sidebar-nav ul');
+        if (!ul || ul.querySelector('.nav-section-title')) return;
+        var items = {};
+        Array.prototype.slice.call(ul.querySelectorAll(':scope > li')).forEach(function (li) {
+            var a = li.querySelector('.nav-item');
+            var href = a ? a.getAttribute('href').split('?')[0] : '';
+            if (href) items[href] = li;
+        });
+        ul.innerHTML = '';
+        GROUPS.forEach(function (g) {
+            var t = document.createElement('li');
+            t.className = 'nav-section-title';
+            t.textContent = g.title;
+            ul.appendChild(t);
+            g.hrefs.forEach(function (h) { if (items[h]) { ul.appendChild(items[h]); delete items[h]; } });
+        });
+        Object.keys(items).forEach(function (h) { ul.appendChild(items[h]); });
+    }
+
     function init() {
         injectSkipLink();
         injectThemeToggle();
         injectMenuToggle();
         injectSubmenus();
+        groupNav();
         injectProfile();
         markActiveNav();
         enhanceTables();
