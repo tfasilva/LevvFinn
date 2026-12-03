@@ -1,5 +1,4 @@
 // LevvFinn - UI global: acessibilidade, menu colapsável, VLibras
-import { auth, db } from './auth.js';
 
 (function () {
     'use strict';
@@ -105,8 +104,6 @@ import { auth, db } from './auth.js';
             ['Novo lançamento', 'contas-pagar.html?acao=novo'],
             ['Baixa em lote', 'contas-pagar.html?acao=baixa'],
             ['Geração em lote', 'contas-pagar.html?acao=gerar'],
-            ['Solicitar pagamento', 'contas-pagar.html?acao=solicitar'],
-            ['Listagem a pagar', 'contas-pagar.html'],
             ['Cartão de crédito', 'contas-pagar.html?acao=cartao'],
             ['Modelo de recibo', 'contas-pagar.html?acao=recibo']
         ],
@@ -267,10 +264,10 @@ import { auth, db } from './auth.js';
                 li.classList.toggle('open');
                 link.setAttribute('aria-expanded', String(willOpen));
             }
-            // clicar no chevron ou no item principal alterna (não navega)
+            // clicar no chevron alterna; clicar no item principal navega
             chev.addEventListener('click', toggleSub);
             link.addEventListener('click', function (e) {
-                if (link.parentNode.querySelector('.submenu')) toggleSub(e);
+                // permite navegação normal; se quiser apenas toggle, use chevron
             });
         });
     }
