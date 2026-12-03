@@ -1,8 +1,83 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ===== Funções auxiliares =====
+    // Lê o papel (role) do usuário autenticado na coleção "usuarios"
+    function userData() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isRoot() {
+      return isAuthenticated() && userData().role == 'root';
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && userData().role == 'admin';
+    }
+
+    function isStaff() {
+      return isAuthenticated() && userData().role in ['root', 'admin', 'funcionario'];
+    }
+
+    // ===== Coleção: usuarios (papéis de acesso) =====
+    match /usuarios/{uid} {
+      // O próprio usuário pode ler seu registro; root/admin leem todos.
+      allow read: if isStaff() || (isAuthenticated() && request.auth.uid == uid);
+      // Apenas o root pode criar/alterar papéis (criar admin/funcionario).
+      allow write: if isRoot();
+      // Permitir que o próprio usuário crie seu documento inicial (auto-registro do root no 1º acesso).
+      allow create: if isAuthenticated() && request.auth.uid == uid
+                    && request.resource.data.role == 'root';
+    }
+
+    // ===== Coleção: empresas (dados da empresa) =====
+    match /empresas/{empresaId} {
+      allow read: if isStaff();
+      allow write: if isRoot();
+    }
+
+    // ===== Coleção: controle (marcadores de setup) =====
+    match /controle/{doc} {
+      allow read: if isStaff();
+      allow write: if isRoot();
+    }
+
+    // ===== Financeiro: contas a pagar =====
+    match /contas-pagar/{doc} {
+      allow read: if isStaff();
+      allow create, update: if isStaff();
+      allow delete: if isRoot() || isAdmin();
+    }
+
+    // ===== Financeiro: contas a receber =====
+    match /contas-receber/{doc} {
+      allow read: if isStaff();
+      allow create, update: if isStaff();
+      allow delete: if isRoot() || isAdmin();
+    }
+
+    // ===== Financeiro: movimentos / fluxo de caixa =====
+    match /movimentos/{doc} {
+      allow read: if isStaff();
+      allow create, update: if isStaff();
+      allow delete: if isRoot() || isAdmin();
+    }
+
+    // ===== Documentos =====
+    match /documentos/{doc} {
+      allow read: if isStaff();
+      allow create, update: if isStaff();
+      allow delete: if isRoot() || isAdmin();
+    }
+
+    // ===== Bloqueio padrão =====
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
   }
 }
