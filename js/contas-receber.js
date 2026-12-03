@@ -180,10 +180,9 @@ async function loadReceberData() {
     tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--text-medium);">Carregando...</td></tr>';
   }
   try {
-    const [all, boletos] = await Promise.all([
-      fetchCollectionScoped('lancamentos'),
-      fetchCollectionScoped('boletos')
-    ]);
+    const all = await fetchCollectionScoped('lancamentos');
+    let boletos = [];
+    try { boletos = await fetchCollectionScoped('boletos'); } catch (e) { console.warn('Boletos indisponíveis:', e); }
     cacheReceber = all
       .filter(l => isReceitaTipo(l.tipo))
       .sort((a, b) => new Date(a.dtVencimento || 0) - new Date(b.dtVencimento || 0));
