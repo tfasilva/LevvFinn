@@ -57,9 +57,106 @@
         });
     }
 
+    var SUBMENUS = {
+        'dashboard.html': [
+            ['Indicadores de recebimentos', 'dashboard.html'],
+            ['Pagamentos', 'dashboard.html'],
+            ['Posição bancária', 'dashboard.html'],
+            ['Receitas', 'dashboard.html'],
+            ['Fluxo de caixa', 'dashboard.html'],
+            ['Movimentações passadas', 'dashboard.html'],
+            ['Movimentações futuras', 'dashboard.html']
+        ],
+        'contas-pagar.html': [
+            ['Manutenção', 'contas-pagar.html'],
+            ['Novo lançamento', 'contas-pagar.html?acao=novo'],
+            ['Baixa em lote', 'contas-pagar.html?acao=baixa'],
+            ['Geração em lote', 'contas-pagar.html?acao=gerar'],
+            ['Solicitar pagamento', 'contas-pagar.html?acao=solicitar'],
+            ['Listagem a pagar', 'contas-pagar.html'],
+            ['Cartão de crédito', 'contas-pagar.html?acao=cartao'],
+            ['Modelo de recibo', 'contas-pagar.html?acao=recibo']
+        ],
+        'contas-receber.html': [
+            ['Manutenção', 'contas-receber.html'],
+            ['Novo lançamento', 'contas-receber.html?acao=novo'],
+            ['Baixa em lote', 'contas-receber.html?acao=baixa'],
+            ['Geração em lote', 'contas-receber.html?acao=gerar'],
+            ['Boleto (gerar/manter/baixar)', 'contas-receber.html?acao=boleto'],
+            ['Listagem a receber', 'contas-receber.html'],
+            ['Listagem de receitas', 'contas-receber.html'],
+            ['Modelo de recibo', 'contas-receber.html?acao=recibo']
+        ],
+        'fluxo-caixa.html': [
+            ['Manutenção (entradas/saídas)', 'fluxo-caixa.html'],
+            ['Nova movimentação', 'fluxo-caixa.html?acao=novo'],
+            ['Entradas', 'fluxo-caixa.html?acao=entradas'],
+            ['Saídas', 'fluxo-caixa.html?acao=saidas']
+        ],
+        'documentos.html': [
+            ['Upload / analisar fatura', 'documentos.html'],
+            ['Tipo de documentos', 'documentos.html'],
+            ['Vinculação a parcela', 'documentos.html']
+        ],
+        'contas.html': [
+            ['Conta Corrente', 'contas.html'],
+            ['Cadastro/edição/exclusão', 'contas.html?acao=nova'],
+            ['Conciliação bancária', 'contas.html?acao=conciliar'],
+            ['Lançamentos e manutenção', 'contas.html'],
+            ['Transferências', 'contas.html?acao=transferir'],
+            ['Encontro de contas', 'contas.html?acao=encontro'],
+            ['Poupança/Investimentos', 'contas.html'],
+            ['Aplicação/Resgate', 'contas.html?acao=aplicar']
+        ],
+        'relatorios.html': [
+            ['Extrato mensal', 'relatorios.html?tipo=extrato-mensal'],
+            ['Extrato por período', 'relatorios.html?tipo=extrato-periodo'],
+            ['Fluxo de caixa detalhado', 'relatorios.html?tipo=fluxo-caixa'],
+            ['Diário de caixa', 'relatorios.html?tipo=diario-de-caixa'],
+            ['Posição bancária', 'relatorios.html?tipo=posicao-bancaria'],
+            ['DRE', 'relatorios.html?tipo=dre'],
+            ['Movimentação bancária', 'relatorios.html?tipo=movimentacao-bancaria'],
+            ['Listagem de cliente', 'relatorios.html?tipo=listagem-cliente'],
+            ['Listagem de fornecedor', 'relatorios.html?tipo=listagem-fornecedor']
+        ],
+        'gestao.html': [
+            ['Fornecedores', 'gestao.html?entidade=fornecedores'],
+            ['Clientes', 'gestao.html?entidade=clientes'],
+            ['Conta Corrente', 'gestao.html?entidade=correntistas'],
+            ['Investimentos', 'gestao.html?entidade=plano-contas'],
+            ['Poupança', 'gestao.html?entidade=plano-contas'],
+            ['Rateio', 'gestao.html?entidade=rateio'],
+            ['Correntista', 'gestao.html?entidade=correntistas'],
+            ['Centro de custo', 'gestao.html?entidade=centros-custo'],
+            ['Plano de contas', 'gestao.html?entidade=plano-contas'],
+            ['Tipos de documentos', 'gestao.html?entidade=tipos-documento'],
+            ['Agrupamentos', 'gestao.html?entidade=agrupamentos']
+        ]
+    };
+
+    function injectSubmenus() {
+        Object.keys(SUBMENUS).forEach(function (page) {
+            var link = document.querySelector('.nav-item[href="' + page + '"]');
+            if (!link || link.parentNode.querySelector('.submenu')) return;
+            link.classList.add('has-submenu');
+            var ul = document.createElement('ul');
+            ul.className = 'submenu';
+            SUBMENUS[page].forEach(function (item) {
+                var li = document.createElement('li');
+                var a = document.createElement('a');
+                a.href = item[1];
+                a.textContent = item[0];
+                li.appendChild(a);
+                ul.appendChild(li);
+            });
+            link.parentNode.appendChild(ul);
+        });
+    }
+
     function init() {
         injectSkipLink();
         injectMenuToggle();
+        injectSubmenus();
         markActiveNav();
         enhanceTables();
         loadLibras();

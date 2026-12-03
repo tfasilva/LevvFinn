@@ -9,7 +9,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const userUid = localStorage.getItem('userUid');
     if (!userUid) { window.location.href = 'index.html'; return; }
     initEventListeners();
+    handleTipo();
 });
+
+function handleTipo() {
+    const tipo = new URLSearchParams(location.search).get('tipo');
+    if (!tipo) return;
+    const sel = document.getElementById('reportType');
+    if (sel) { sel.value = tipo; updateDescription(); generateReport(); }
+}
 
 function initEventListeners() {
     document.getElementById('reportType')?.addEventListener('change', updateDescription);

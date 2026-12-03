@@ -81,9 +81,16 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('modalClose')?.addEventListener('click', fecharModal);
     document.getElementById('btnCancelar')?.addEventListener('click', fecharModal);
     document.getElementById('formGestao')?.addEventListener('submit', salvar);
+    handleEntidade();
     montarForm();
     load();
 });
+
+function handleEntidade() {
+    const ent = new URLSearchParams(location.search).get('entidade');
+    const sel = document.getElementById('entidadeSelect');
+    if (ent && sel && ENTIDADES[ent]) { sel.value = ent; entidadeAtual = ent; }
+}
 
 function cfg() { return ENTIDADES[entidadeAtual]; }
 

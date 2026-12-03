@@ -14,7 +14,22 @@ document.addEventListener('DOMContentLoaded', () => {
     popularSituacoes();
     initEventListeners();
     loadLaunches();
+    handleAcao();
 });
+
+function handleAcao() {
+    const acao = new URLSearchParams(location.search).get('acao');
+    if (!acao) return;
+    const flash = (id) => {
+        const el = document.getElementById(id);
+        if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); }
+    };
+    if (acao === 'novo') abrirModal();
+    else if (acao === 'baixa') flash('btnBaixaLote');
+    else if (acao === 'gerar') flash('btnGerarLote');
+    else if (acao === 'boleto') alert('Use o botão 🧾 em cada lançamento para gerar o boleto.');
+    else if (acao === 'recibo') alert('Use o botão 📄 em cada lançamento para gerar o recibo.');
+}
 
 function popularSituacoes() {
     const sel = document.getElementById('situacao');
