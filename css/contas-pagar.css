@@ -9,7 +9,8 @@
     margin-bottom: 20px;
     background: var(--bg-white);
     padding: 14px 16px;
-    border-radius: 10px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.05);
 }
 
@@ -37,27 +38,30 @@
 }
 
 .data-table th {
-    background: var(--primary-color);
+    background: linear-gradient(135deg, var(--primary-color), var(--info-color));
     color: white;
-    padding: 12px 10px;
+    padding: 13px 12px;
     text-align: left;
     font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
+    letter-spacing: 0.04em;
     white-space: nowrap;
     position: sticky;
     top: 0;
 }
 
 .data-table td {
-    padding: 10px;
+    padding: 12px;
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
 }
 
+.data-table tbody tr { transition: background 0.15s ease; }
 .data-table tr:hover td {
-    background: var(--bg-light);
+    background: var(--primary-light);
 }
+.data-table tbody tr:last-child td { border-bottom: none; }
 
 .data-table small {
     color: var(--text-medium);
@@ -81,12 +85,13 @@
 /* ===== Botões de ação ===== */
 .action-btn {
     border: none;
-    border-radius: 6px;
-    padding: 6px 8px;
+    border-radius: 7px;
+    padding: 6px 9px;
     cursor: pointer;
     font-size: 13px;
-    transition: background 0.2s;
+    transition: background 0.2s, color 0.2s, transform 0.15s;
 }
+.action-btn:hover { transform: translateY(-1px); }
 .action-btn.editar { background: var(--primary-light); color: var(--primary-dark); }
 .action-btn.editar:hover { background: var(--primary-color); color: white; }
 .action-btn.excluir { background: #fdecea; color: var(--error-color); }
