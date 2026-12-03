@@ -351,3 +351,56 @@
         grid-template-columns: 1fr;
     }
 }
+/* ===== Tabelas (dashboard) ===== */
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    background: var(--bg-white);
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.data-table th {
+    background: var(--primary-color);
+    color: #fff;
+    padding: 12px 10px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.data-table td {
+    padding: 10px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+.data-table tr:hover td { background: var(--bg-light); }
+.status-badge {
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+.status-apagar { background: var(--situation-apagar); color: white; }
+.status-pago { background: var(--situation-pago); color: white; }
+.status-vencido { background: var(--situation-vencido); color: white; }
+.status-previsao { background: var(--situation-previsao); color: white; }
+.status-debito { background: var(--situation-debito); color: white; }
+.status-baixado { background: var(--situation-baixado); color: white; }
+
+/* ===== Canvas responsivo ===== */
+.chart-card canvas {
+    width: 100% !important;
+    max-height: 220px;
+}
+
+/* ===== Ações ===== */
+.action-btn {
+    border: none; border-radius: 6px; padding: 6px 8px; cursor: pointer; font-size: 13px;
+}
