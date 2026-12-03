@@ -10,7 +10,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!localStorage.getItem('userUid')) { window.location.href = 'index.html'; return; }
     initEventListeners();
     loadContas();
+    handleAcao();
 });
+
+function handleAcao() {
+    const acao = new URLSearchParams(location.search).get('acao');
+    if (!acao) return;
+    if (acao === 'nova') abrirConta();
+    else if (acao === 'transferir' || acao === 'aplicacao' || acao === 'aplicar') abrirMov(acao === 'aplicar' ? 'aplicacao' : acao);
+    else if (acao === 'encontro') setTimeout(abrirEncontro, 300);
+    else if (acao === 'conciliar') setTimeout(() => alert('Use o botão ✓ na linha da conta para conciliar.'), 300);
+}
 
 function initEventListeners() {
     document.getElementById('btnNovaConta')?.addEventListener('click', () => abrirConta());

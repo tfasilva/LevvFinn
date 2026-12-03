@@ -10,7 +10,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     initEventListeners();
     loadMovements();
+    handleAcao();
 });
+
+function handleAcao() {
+    const acao = new URLSearchParams(location.search).get('acao');
+    if (!acao) return;
+    const flash = (id) => { const el = document.getElementById(id); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); } };
+    if (acao === 'novo') abrirModal();
+    else if (acao === 'entradas') flash('flowTypeFilter');
+    else if (acao === 'saidas') flash('flowTypeFilter');
+}
 
 function initEventListeners() {
     document.getElementById('btnNovo')?.addEventListener('click', () => abrirModal());

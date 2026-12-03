@@ -14,6 +14,7 @@ function init() {
     loadDocumentTypes();
     loadLinkedDocuments();
     document.getElementById('btnAnalisarPix')?.addEventListener('click', analisarPix);
+    setTimeout(() => document.getElementById('dropZone')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
 }
 
 // Colar (Ctrl+V) imagem/arquivo direto na caixa
