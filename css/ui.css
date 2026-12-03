@@ -183,12 +183,14 @@ body.dark {
     --bg-light: #0f1620;
     --bg-white: #1a2332;
     --bg-gray: #243044;
-    --text-dark: #e6edf3;
-    --text-medium: #9aa7b4;
-    --text-light: #6b7785;
+    --text-dark: #f1f5f9;
+    --text-medium: #b7c3d0;
+    --text-light: #8593a3;
     --border: #2c3a4f;
     --primary-light: #243b55;
     --focus-ring: #ffbf47;
+    --accent-teal: #5cc8d8;
+    --accent-amber: #f6c453;
 }
 body { transition: background-color 0.3s ease, color 0.3s ease; }
 body.dark .data-table tr:hover td,
@@ -208,23 +210,38 @@ body.dark .action-btn.excluir { background: rgba(198, 40, 40, 0.18); }
 /* ===== Botão de tema ===== */
 .theme-toggle {
     position: fixed;
-    top: 14px;
-    right: 14px;
-    z-index: 1001;
-    width: 44px;
-    height: 44px;
-    border: none;
-    border-radius: 50%;
+    top: 12px;
+    right: 12px;
+    z-index: 10002;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
     background: var(--bg-white);
-    color: var(--primary-color);
+    color: var(--text-medium);
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-    transition: transform 0.2s, background 0.2s;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    opacity: 0.85;
+    transition: transform 0.2s, background 0.2s, color 0.2s, opacity 0.2s;
 }
-.theme-toggle:hover { transform: rotate(20deg); }
+.theme-toggle:hover { transform: rotate(20deg); opacity: 1; color: var(--primary-color); }
+.theme-toggle svg { width: 18px; height: 18px; }
+
+/* VLibras / acessibilidade: discreto, no canto superior direito, junto ao tema */
+vlibras-app, .vlibras-widget {
+    position: fixed !important;
+    top: 12px !important;
+    right: 56px !important;
+    left: auto !important;
+    bottom: auto !important;
+    z-index: 10002 !important;
+    opacity: 0.85;
+    transition: opacity 0.2s;
+}
+vlibras-app:hover, .vlibras-widget:hover { opacity: 1; }
 
 /* ===== Botões coloridos ===== */
 .btn-primary {
@@ -516,28 +533,79 @@ body.dark .profile-chip, body.dark .sidebar-profile {
     transition: background 0.2s, color 0.2s, border-color 0.2s;
 }
 .col-manager-btn:hover { background: var(--bg-light); color: var(--primary-color); border-color: var(--info-color); }
-.col-manager-panel {
+.col-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 22, 32, 0.55);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 10003;
+    padding: 20px;
+}
+.col-modal-box {
     background: var(--bg-white);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    box-shadow: 0 10px 28px -8px rgba(27, 42, 58, 0.28);
-    padding: 8px;
-    min-width: 230px;
-    z-index: 60;
+    border-radius: 14px;
+    box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.5);
+    width: 100%;
+    max-width: 340px;
+    overflow: hidden;
 }
-.col-manager-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; }
-.col-manager-row:hover { background: var(--bg-light); }
-.col-manager-row span { flex: 1; font-size: 12.5px; color: var(--text-dark); }
-.col-move {
-    border: none;
-    background: var(--primary-light);
-    color: var(--primary-dark);
-    border-radius: 5px;
-    cursor: pointer;
-    font-size: 11px;
-    padding: 2px 6px;
-    line-height: 1;
+.col-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, var(--primary-light), transparent);
 }
-.col-move:hover { background: var(--primary-color); color: #fff; }
+.col-modal-header h3 { font-size: 14px; font-weight: 700; color: var(--text-dark); }
+.col-modal-close {
+    border: none; background: none; font-size: 22px; line-height: 1; cursor: pointer; color: var(--text-medium);
+}
+.col-modal-close:hover { color: var(--error-color); }
+.col-modal-body { padding: 8px 12px; max-height: 60vh; overflow-y: auto; }
+.col-modal-row {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer;
+    transition: background 0.2s;
+}
+.col-modal-row:hover { background: var(--bg-light); }
+.col-modal-row span { font-size: 13px; color: var(--text-dark); }
+.col-dragging { opacity: 0.5; }
+body.col-drag-active { user-select: none; -webkit-user-select: none; }
 .col-resizer { position: absolute; top: 0; right: -4px; width: 8px; height: 100%; cursor: col-resize; z-index: 5; }
 .col-hidden { display: none !important; }
+
+/* ===== Tema escuro: contraste e cores (menos monótono) ===== */
+body.dark .nav-section-title { color: var(--accent-teal); }
+body.dark .nav-section-title .section-icon { opacity: 1; }
+body.dark .nav-item { color: var(--text-medium); }
+body.dark .nav-item:hover { color: var(--text-dark); }
+body.dark .nav-item.active {
+    background: linear-gradient(135deg, #3d6a8f, #4f9bb0);
+    color: #fff;
+    border-left-color: var(--accent-teal);
+}
+body.dark .submenu a { color: var(--text-medium); }
+body.dark .submenu a:hover,
+body.dark .submenu a.active { color: #d7ecf5; background: var(--primary-light); }
+body.dark .submenu a:hover::before,
+body.dark .submenu a.active::before { background: var(--accent-teal); }
+body.dark .btn-secondary { color: #cfe4f2; border-color: var(--info-color); }
+body.dark .btn-secondary:hover { background: var(--primary-light); border-color: var(--accent-teal); }
+body.dark .action-btn.editar { color: #cfe4f2; background: var(--primary-light); }
+body.dark .action-btn.editar:hover { background: var(--info-color); color: #fff; }
+body.dark .signup-link a:hover { color: #8ab6d6; }
+body.dark .sidebar-profile-name { color: var(--text-dark); }
+body.dark .sidebar-profile-role { color: var(--text-medium); }
+body.dark .col-manager-btn { color: var(--text-medium); }
+body.dark .col-modal-row span { color: var(--text-dark); }
+body.dark .kpi-card::before { background: linear-gradient(90deg, var(--accent-teal), var(--info-color)); }
+body.dark .section-header h2::before { background: linear-gradient(180deg, var(--accent-teal), var(--info-color)); }
+body.dark .chart-card h3::before { background: var(--accent-teal); }
+body.dark .logo h1,
+body.dark .signup-link a { color: #8ab6d6; }
+body.dark .login-box { border-color: rgba(255, 255, 255, 0.08); }

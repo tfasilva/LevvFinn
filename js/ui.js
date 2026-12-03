@@ -55,7 +55,7 @@
             if (uid && firebase && firebase.firestore) {
                 firebase.firestore().collection('usuarios').doc(uid).get().then(function (s) {
                     var role = s.data() && s.data().role;
-                    var labels = { root: 'Root', admin: 'Administrador', funcionario: 'Funcionário' };
+                    var labels = { root: 'Root', admin: 'Administrador', funcionario: 'Colaborador' };
                     box.querySelector('.sidebar-profile-role').textContent = labels[role] || 'Usuário';
                 }).catch(function () {
                     box.querySelector('.sidebar-profile-role').textContent = 'Usuário';
@@ -334,6 +334,7 @@
             ths.forEach(function (th, i) {
                 if (!th.dataset.colId) th.dataset.colId = 'c' + i;
                 if (getComputedStyle(th).position === 'static') th.style.position = 'relative';
+                th.style.cursor = 'grab';
             });
 
             var bar = document.createElement('div');
@@ -343,13 +344,18 @@
             btn.className = 'col-manager-btn';
             btn.textContent = '⚙ Colunas';
             bar.appendChild(btn);
-            var panel = document.createElement('div');
-            panel.className = 'col-manager-panel';
-            panel.style.display = 'none';
-            bar.appendChild(panel);
-
             var anchor = table.closest('.table-wrapper') || table;
             anchor.parentNode.insertBefore(bar, anchor);
+
+            var modal = document.createElement('div');
+            modal.className = 'col-modal';
+            modal.style.display = 'none';
+            modal.innerHTML = '<div class="col-modal-box">' +
+                '<div class="col-modal-header"><h3>Exibir / ocultar colunas</h3>' +
+                '<button type="button" class="col-modal-close">×</button></div>' +
+                '<div class="col-modal-body"></div></div>';
+            document.body.appendChild(modal);
+            var body = modal.querySelector('.col-modal-body');
 
             function getState() {
                 try { return JSON.parse(localStorage.getItem(key)) || {}; }
@@ -367,32 +373,30 @@
                 });
                 saveState(st);
             }
-            function buildPanel() {
-                panel.innerHTML = '';
+            function setColVisible(th, visible) {
+                var i = ths.indexOf(th);
+                th.classList.toggle('col-hidden', !visible);
+                table.querySelectorAll('tbody tr').forEach(function (r) {
+                    var cell = r.children[i];
+                    if (cell && !cell.hasAttribute('colspan')) cell.classList.toggle('col-hidden', !visible);
+                });
+            }
+            function buildModal() {
+                body.innerHTML = '';
                 ths.forEach(function (th, i) {
-                    var row = document.createElement('div');
-                    row.className = 'col-manager-row';
+                    var row = document.createElement('label');
+                    row.className = 'col-modal-row';
                     var cb = document.createElement('input');
                     cb.type = 'checkbox';
                     cb.checked = !th.classList.contains('col-hidden');
                     cb.addEventListener('change', function () {
-                        var hide = !cb.checked;
-                        th.classList.toggle('col-hidden', hide);
-                        table.querySelectorAll('tbody tr').forEach(function (r) {
-                            if (r.children[i]) r.children[i].classList.toggle('col-hidden', hide);
-                        });
+                        setColVisible(th, cb.checked);
                         persist();
                     });
                     var lbl = document.createElement('span');
                     lbl.textContent = th.textContent.trim() || ('Coluna ' + (i + 1));
-                    var left = document.createElement('button');
-                    left.type = 'button'; left.className = 'col-move'; left.textContent = '◀';
-                    left.addEventListener('click', function () { move(i, i - 1); });
-                    var right = document.createElement('button');
-                    right.type = 'button'; right.className = 'col-move'; right.textContent = '▶';
-                    right.addEventListener('click', function () { move(i, i + 1); });
-                    row.appendChild(cb); row.appendChild(lbl); row.appendChild(left); row.appendChild(right);
-                    panel.appendChild(row);
+                    row.appendChild(cb); row.appendChild(lbl);
+                    body.appendChild(row);
                 });
             }
             function move(from, to, silent) {
@@ -404,12 +408,12 @@
                 table.querySelectorAll('tbody tr').forEach(function (r) {
                     var tds = Array.prototype.slice.call(r.children);
                     var td = tds[from];
-                    if (!td) return;
+                    if (!td || td.hasAttribute('colspan')) return;
                     if (from < to) r.insertBefore(td, tds[to].nextSibling);
                     else r.insertBefore(td, tds[to]);
                 });
                 ths = Array.prototype.slice.call(table.querySelectorAll('thead th'));
-                if (!silent) { buildPanel(); persist(); }
+                if (!silent) { buildModal(); persist(); }
             }
             function applyState() {
                 var st = getState();
@@ -429,18 +433,46 @@
                 if (st.hidden) {
                     st.hidden.forEach(function (id) {
                         for (var i = 0; i < ths.length; i++) {
-                            if (ths[i].dataset.colId === id) {
-                                ths[i].classList.add('col-hidden');
-                                table.querySelectorAll('tbody tr').forEach(function (r) {
-                                    if (r.children[i]) r.children[i].classList.add('col-hidden');
-                                });
-                                break;
-                            }
+                            if (ths[i].dataset.colId === id) { setColVisible(ths[i], false); break; }
                         }
                     });
                 }
             }
 
+            // arrastar o cabeçalho para mover a coluna
+            ths.forEach(function (th) {
+                th.addEventListener('mousedown', function (e) {
+                    if (e.button !== 0) return;
+                    if (e.target.classList && e.target.classList.contains('col-resizer')) return;
+                    var startX = e.pageX;
+                    var from = ths.indexOf(th);
+                    var dragging = false;
+                    function mm(ev) {
+                        if (!dragging && Math.abs(ev.pageX - startX) > 5) {
+                            dragging = true;
+                            th.classList.add('col-dragging');
+                            document.body.classList.add('col-drag-active');
+                        }
+                    }
+                    function mu(ev) {
+                        document.removeEventListener('mousemove', mm);
+                        document.removeEventListener('mouseup', mu);
+                        th.classList.remove('col-dragging');
+                        document.body.classList.remove('col-drag-active');
+                        if (!dragging) return;
+                        var el = document.elementFromPoint(ev.clientX, ev.clientY);
+                        var targetTh = el && el.closest ? el.closest('th') : null;
+                        if (targetTh && table.contains(targetTh)) {
+                            var to = ths.indexOf(targetTh);
+                            move(from, to);
+                        }
+                    }
+                    document.addEventListener('mousemove', mm);
+                    document.addEventListener('mouseup', mu);
+                });
+            });
+
+            // redimensionar a largura
             ths.forEach(function (th) {
                 var h = document.createElement('span');
                 h.className = 'col-resizer';
@@ -469,13 +501,17 @@
 
             btn.addEventListener('click', function (e) {
                 e.stopPropagation();
-                panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+                buildModal();
+                modal.style.display = 'flex';
             });
-            document.addEventListener('click', function (e) {
-                if (!bar.contains(e.target)) panel.style.display = 'none';
+            modal.querySelector('.col-modal-close').addEventListener('click', function () {
+                modal.style.display = 'none';
+            });
+            modal.addEventListener('click', function (e) {
+                if (e.target === modal) modal.style.display = 'none';
             });
 
-            buildPanel();
+            buildModal();
             applyState();
         });
     }
