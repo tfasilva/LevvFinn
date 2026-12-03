@@ -41,7 +41,12 @@
   --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.06);
   --shadow-md: 0 16px 36px rgba(15, 23, 42, 0.14);
 
-  --transition: 0.18s ease;
+  --primary-color: var(--primary);
+  --primary-light: var(--accent-soft);
+  --secondary-color: var(--accent);
+  --text-medium: var(--text-secondary);
+  --error-color: #dc2626;
+  --warning-color: #d97706;
 }
 
 body.high-contrast {
@@ -599,10 +604,19 @@ button:disabled {
   white-space: nowrap;
 }
 
-@media (max-width: 760px) {
-  .app-container {
-    flex-direction: column;
-  }
+.data-table tbody tr:nth-child(even) td {
+  background: var(--bg-subtle);
+}
+
+.kpi-card:hover {
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+  transition: box-shadow var(--transition), transform var(--transition);
+}
+
+.header {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+}
 
   .sidebar {
     position: static;
