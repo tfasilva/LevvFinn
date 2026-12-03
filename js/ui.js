@@ -89,15 +89,6 @@
     }
 
     var SUBMENUS = {
-        'dashboard.html': [
-            ['Indicadores de recebimentos', 'dashboard.html'],
-            ['Pagamentos', 'dashboard.html'],
-            ['Posição bancária', 'dashboard.html'],
-            ['Receitas', 'dashboard.html'],
-            ['Fluxo de caixa', 'dashboard.html'],
-            ['Movimentações passadas', 'dashboard.html'],
-            ['Movimentações futuras', 'dashboard.html']
-        ],
         'contas-pagar.html': [
             ['Manutenção', 'contas-pagar.html'],
             ['Novo lançamento', 'contas-pagar.html?acao=novo'],
@@ -227,7 +218,6 @@
 
             var ul = document.createElement('ul');
             ul.className = 'submenu';
-            var hasCurrent = false;
             SUBMENUS[page].forEach(function (item) {
                 var li = document.createElement('li');
                 var a = document.createElement('a');
@@ -235,7 +225,6 @@
                 a.textContent = item[0];
                 if (item[1].split('?')[0] === path && (item[1].indexOf('?') === -1 || item[1].indexOf('acao=') === -1)) {
                     a.classList.add('active');
-                    hasCurrent = true;
                 }
                 li.appendChild(a);
                 ul.appendChild(li);
@@ -248,24 +237,19 @@
             chev.setAttribute('aria-hidden', 'true');
             link.appendChild(chev);
 
-            // abre automaticamente se for a página atual
-            var mainPath = link.getAttribute('href').split('?')[0];
-            if (link.classList.contains('active') || hasCurrent || mainPath === path) {
-                link.parentNode.classList.add('open');
-            }
+            // acessibilidade: subitens iniciam recolhidos
+            link.setAttribute('aria-expanded', 'false');
 
-            // toggle ao clicar no chevron (não navega)
-            chev.addEventListener('click', function (e) {
+            function toggleSub(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                link.parentNode.classList.toggle('open');
-            });
-            // toggle também ao clicar no item principal (sem navegar)
+                var open = link.parentNode.classList.toggle('open');
+                link.setAttribute('aria-expanded', String(open));
+            }
+            // clicar no chevron ou no item principal alterna (não navega)
+            chev.addEventListener('click', toggleSub);
             link.addEventListener('click', function (e) {
-                if (link.parentNode.querySelector('.submenu')) {
-                    e.preventDefault();
-                    link.parentNode.classList.toggle('open');
-                }
+                if (link.parentNode.querySelector('.submenu')) toggleSub(e);
             });
         });
     }
