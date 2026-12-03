@@ -28,24 +28,34 @@ service cloud.firestore {
     match /usuarios/{uid} {
       // O próprio usuário pode ler seu registro; root/admin leem todos.
       allow read: if isAuthenticated();
-      // Apenas o root pode criar/alterar papéis (criar admin/funcionario).
-      allow write: if isRoot();
-      // Permitir auto-registro do root apenas para o e-mail designado (1º acesso).
+      // Apenas o root pode alterar papéis existentes.
+      allow update, delete: if isRoot();
+      // Auto-registro (1º acesso): o usuário recém-autenticado cria o próprio doc.
+      // Sem doc de papel anterior, o próprio usuário pode se cadastrar como admin/root.
       allow create: if isAuthenticated() && request.auth.uid == uid
-                    && request.resource.data.role == 'root'
-                    && request.auth.token.email == 'tfasilva92@gmail.com';
+                    && request.resource.data.uid == uid
+                    && request.resource.data.ativo == true
+                    && request.resource.data.role in ['root', 'admin'];
+      // Admin/root pode criar docs de usuários que acabou de autenticar.
+      allow create: if isAuthenticated() && (
+                      get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.role in ['root', 'admin']
+                    )
+                    && request.resource.data.role in ['colaborador', 'funcionario', 'admin'];
     }
 
     // ===== Coleção: empresas (dados da empresa) =====
     match /empresas/{empresaId} {
       allow read: if isStaff();
-      allow write: if isRoot();
+      // Auto-cadastro da empresa no 1º acesso (usuário recém-autenticado, sem doc de papel ainda)
+      allow create: if isAuthenticated() && request.resource.data.adminEmail == request.auth.token.email;
+      allow update: if isRoot();
+      allow delete: if isRoot();
     }
 
     // ===== Coleção: controle (marcadores de setup) =====
     match /controle/{doc} {
       allow read: if isStaff();
-      allow write: if isRoot();
+      allow write: if isRoot() || (isAuthenticated() && doc == 'setup');
     }
 
     // ===== Financeiro: lançamentos (pagar/receber/fluxo/cartão) =====

@@ -53,8 +53,8 @@
                     </select>
                     <input type="date" id="periodFilter" class="period-selector" title="Filtrar por vencimento">
                     <div class="toolbar-actions">
-                        <button class="btn-secondary" id="btnBaixaLote">Baixar selecionados</button>
-                        <button class="btn-secondary" id="btnExcluirLote">Excluir selecionados</button>
+                        <button class="btn-secondary" id="btnBaixaLote">⬇ Baixar selecionados</button>
+                        <button class="btn-secondary" id="btnExcluirLote">🗑 Excluir selecionados</button>
                         <button class="btn-secondary" id="btnGerarLote">Gerar em lote</button>
                         <button class="btn-secondary" id="btnCartao">Fatura Cartão</button>
                         <button class="btn-secondary" id="btnVerFaturas">Ver Faturas</button>
@@ -107,7 +107,7 @@
                 <button type="button" class="tab-btn" data-tab="anexos">Arquivos Anexados</button>
             </div>
             <form id="formLancamento">
-                <input type="hidden" id="docId">
+                <input type="hidden" id="editId">
                 <div class="tab-panel" id="tab-lanc">
                 <div class="form-grid">
                     <div class="form-group">
@@ -123,8 +123,8 @@
                         <input type="date" id="dtVencimento" required>
                     </div>
                     <div class="form-group">
-                        <label for="fornecedorCliente">Fornecedor/Cliente *</label>
-                        <input type="text" id="fornecedorCliente" required placeholder="Nome completo / Razão social">
+                        <label for="fornecedor">Fornecedor *</label>
+                        <input type="text" id="fornecedor" required placeholder="Nome completo / Razão social">
                     </div>
                     <div class="form-group">
                         <label for="detalhes">Detalhes *</label>
@@ -151,27 +151,31 @@
                         <input type="text" id="centroCusto">
                     </div>
                     <div class="form-group">
-                        <label for="nrDocumento">Nº Documento</label>
-                        <input type="text" id="nrDocumento">
+                        <label for="numDocumento">Nº Documento</label>
+                        <input type="text" id="numDocumento">
                     </div>
                     <div class="form-group">
                         <label for="anexos">Anexos</label>
                         <select id="anexos"><option value="não">Não</option><option value="sim">Sim</option></select>
                     </div>
-                    <div class="form-group">
-                        <label for="dtPagamento">Dt Pagamento</label>
-                        <input type="date" id="dtPagamento">
+                </div>
+                <!-- Caixa de pagamento (aparece quando situação = Pago/Baixado) -->
+                <div id="caixaPagamentoBox" style="display:none;background:var(--success-bg,#dcfce7);border:1px solid var(--border);border-radius:10px;padding:14px;margin-top:12px;">
+                    <h3 style="margin:0 0 10px;font-size:14px;">💰 Dados do Pagamento</h3>
+                    <div class="form-grid">
+                        <div class="form-group"><label for="dtPagamento">Conta</label><input type="text" id="pgtoConta" placeholder="Conta de débito"></div>
+                        <div class="form-group"><label for="dtPagamento">Data de Pagamento</label><input type="date" id="dtPagamento"></div>
+                        <div class="form-group"><label for="multa">Multa (R$)</label><input type="number" id="multa" step="0.01" value="0"></div>
+                        <div class="form-group"><label for="juros">Juros (R$)</label><input type="number" id="juros" step="0.01" value="0"></div>
+                        <div class="form-group"><label for="atualizacaoMonetaria">Atualização Monetária (R$)</label><input type="number" id="atualizacaoMonetaria" step="0.01" value="0"></div>
+                        <div class="form-group"><label for="desconto">Desconto (R$)</label><input type="number" id="desconto" step="0.01" value="0"></div>
+                        <div class="form-group"><label for="vlrPago">Valor Pago (auto)</label><input type="number" id="vlrPago" step="0.01"></div>
                     </div>
+                </div>
+                <div class="form-grid" style="margin-top:12px;">
                     <div class="form-group">
-                        <label for="vlrPago">Vlr Pago (R$)</label>
-                        <input type="number" id="vlrPago" step="0.01" min="0">
-                    </div>
-                    <div class="form-group">
-                        <label for="tipo">Tipo</label>
-                        <select id="tipo">
-                            <option value="pagamento">Conta a Pagar</option>
-                            <option value="cartao">Fatura Cartão</option>
-                        </select>
+                        <label for="codigoBarras">Código de Barras (lê do anexo)</label>
+                        <input type="text" id="codigoBarras" placeholder="Cole ou digite o código de barras">
                     </div>
                     <div class="form-group">
                         <label for="nParcelas">Parcelas (deixe 1 para à vista)</label>
@@ -185,7 +189,7 @@
                 <div class="tab-panel" id="tab-anexos" style="display:none;">
                     <div style="border:2px dashed var(--border);border-radius:10px;padding:20px;text-align:center;margin-bottom:12px;">
                         <p style="color:var(--text-medium);">Arraste, cole (Ctrl+V) ou selecione arquivos</p>
-                        <input type="file" id="anexoInput" multiple style="margin-top:8px;">
+                        <input type="file" id="anexosInput" multiple style="margin-top:8px;">
                     </div>
                     <div id="anexosHistorico" style="color:var(--text-medium);font-size:13px;">Nenhum anexo.</div>
                 </div>
@@ -205,22 +209,13 @@
                 <button class="modal-close" id="modalBaixaLoteClose">×</button>
             </div>
             <div class="toolbar">
-                <input type="text" id="baixaSearch" class="period-selector" placeholder="Buscar..." style="flex:1;">
-                <select id="baixaSituacao" class="period-selector"><option value="all">Todas</option></select>
+                <input type="text" id="baixaBusca" class="period-selector" placeholder="Buscar..." style="flex:1;">
+                <select id="baixaSituacaoFilter" class="period-selector"><option value="all">Todas</option></select>
             </div>
-            <div class="table-wrapper" style="max-height:320px;overflow:auto;">
-                <table class="data-table">
-                    <thead><tr><th><input type="checkbox" id="baixaSelectAll"></th><th>Vencimento</th><th>Fornecedor</th><th>Detalhes</th><th>Valor</th><th>Situação</th></tr></thead>
-                    <tbody id="baixaBody"></tbody>
-                </table>
-            </div>
+            <div id="baixaListaContainer" style="max-height:280px;overflow:auto;border:1px solid var(--border);border-radius:10px;"></div>
             <div class="form-grid" style="margin-top:16px;">
                 <div class="form-group"><label>Conta</label><input type="text" id="baixaConta"></div>
-                <div class="form-group"><label>Data Pagamento</label><input type="date" id="baixaDt"></div>
-                <div class="form-group"><label>Valor Pago</label><input type="number" id="baixaVlr" step="0.01"></div>
-                <div class="form-group"><label>Multa</label><input type="number" id="baixaMulta" step="0.01" value="0"></div>
-                <div class="form-group"><label>Juros</label><input type="number" id="baixaJuros" step="0.01" value="0"></div>
-                <div class="form-group"><label>Desconto</label><input type="number" id="baixaDesc" step="0.01" value="0"></div>
+                <div class="form-group"><label>Data Pagamento</label><input type="date" id="baixaDataPagamento"></div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-secondary" id="baixaCancelar">Cancelar</button>
@@ -235,25 +230,32 @@
                 <h2>Fatura de Cartão de Crédito</h2>
                 <button class="modal-close" id="modalCartaoClose">×</button>
             </div>
+            <form id="formCartao">
             <div class="form-grid">
-                <div class="form-group"><label>Data de Vencimento</label><input type="date" id="ccVenc"></div>
-                <div class="form-group"><label>Data de Lançamento</label><input type="date" id="ccLanc"></div>
-                <div class="form-group"><label>Valor Total</label><input type="number" id="ccValor" step="0.01"></div>
-                <div class="form-group"><label>Banco Vinculado</label><input type="text" id="ccBanco"></div>
-                <div class="form-group"><label>Correntista</label><input type="text" id="ccCorr"></div>
+                <div class="form-group"><label>Data de Vencimento *</label><input type="date" id="cartaoVencimento" required></div>
+                <div class="form-group"><label>Cartão / Banco Vinculado *</label><input type="text" id="cartaoNome" required placeholder="Ex: Nubank, Itaú..."></div>
+                <div class="form-group"><label>Correntista</label><input type="text" id="cartaoCorrentista" placeholder="Titular do cartão"></div>
+                <div class="form-group"><label>Detalhes</label><input type="text" id="cartaoDetalhes" placeholder="Descrição da fatura"></div>
             </div>
-            <h3 style="margin:12px 0;">Parcelas da Fatura</h3>
-            <div class="table-wrapper" style="max-height:240px;overflow:auto;">
+
+            <h3 style="margin:14px 0 8px;font-size:14px;">🛒 Compras / Lançamentos da Fatura</h3>
+            <div class="table-wrapper" style="max-height:280px;overflow:auto;">
                 <table class="data-table">
-                    <thead><tr><th>Parcelamento</th><th>Data Compra</th><th>Fornecedor</th><th>Descrição</th><th>Plano de Conta</th><th>Centro de Custo</th><th>Valor</th></tr></thead>
+                    <thead><tr><th>Parcelamento</th><th>Data Compra</th><th>Fornecedor</th><th>Descrição</th><th>Plano de Conta</th><th>Centro de Custo</th><th>Valor (R$)</th><th>Taxas (R$)</th><th>Total (R$)</th><th></th></tr></thead>
                     <tbody id="ccParcelasBody"></tbody>
                 </table>
             </div>
-            <button type="button" class="btn-secondary" id="ccAddParcela" style="margin-top:8px;">+ Adicionar Parcela</button>
-            <div class="modal-footer">
-                <button type="button" class="btn-secondary" id="ccCancelar">Cancelar</button>
-                <button type="button" class="btn-primary" id="ccSalvar">Salvar Fatura</button>
+            <div style="display:flex;gap:8px;margin:10px 0;">
+                <button type="button" class="btn-secondary" id="ccAddItem">+ Adicionar Lançamento</button>
+                <button type="button" class="btn-secondary" id="ccAddParcelado">+ Adicionar Parcelado</button>
+                <span style="align-self:center;margin-left:auto;font-weight:600;color:var(--text-secondary);">Total da fatura: <span id="ccTotalResumo">R$ 0,00</span></span>
             </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" id="cartaoCancelar">Cancelar</button>
+                <button type="submit" class="btn-primary">Salvar Fatura</button>
+            </div>
+            </form>
         </div>
     </div>
 
@@ -265,25 +267,19 @@
                 <button class="modal-close" id="modalGerarLoteClose">×</button>
             </div>
             <div class="form-grid">
-                <div class="form-group"><label>1ª Vencimento</label><input type="date" id="glVenc"></div>
+                <div class="form-group"><label>1ª Vencimento</label><input type="date" id="glPrimeiroVencimento"></div>
                 <div class="form-group"><label>Emissão</label><input type="date" id="glEmissao"></div>
-                <div class="form-group"><label>Plano de Conta</label><input type="text" id="glPlano"></div>
-                <div class="form-group"><label>Centro de Custo</label><input type="text" id="glCentro"></div>
-                <div class="form-group"><label>Fornecedor</label><input type="text" id="glForn"></div>
-                <div class="form-group"><label>Descrição</label><input type="text" id="glDesc"></div>
-                <div class="form-group"><label>Valor Total</label><input type="number" id="glValor" step="0.01"></div>
-                <div class="form-group"><label>Qtd Parcelas</label><input type="number" id="glQtd" min="1" value="1"></div>
-                <div class="form-group"><label>Valor por Parcela</label><input type="number" id="glVlrParc" step="0.01"></div>
-                <div class="form-group"><label>Identificação (ex 1/10)</label><input type="checkbox" id="glIdent"></div>
-                <div class="form-group"><label>Correntista</label><input type="text" id="glCorr"></div>
+                <div class="form-group"><label>Plano de Conta</label><input type="text" id="glPlanoConta"></div>
+                <div class="form-group"><label>Centro de Custo</label><input type="text" id="glCentroCusto"></div>
+                <div class="form-group"><label>Fornecedor</label><input type="text" id="glFornecedor"></div>
+                <div class="form-group"><label>Descrição</label><input type="text" id="glDetalhes"></div>
+                <div class="form-group"><label>Valor Total</label><input type="number" id="glValorTotal" step="0.01"></div>
+                <div class="form-group"><label>Qtd Parcelas</label><input type="number" id="glQtdParcelas" min="1" value="1"></div>
+                <div class="form-group"><label>Conta</label><input type="text" id="glConta"></div>
+                <div class="form-group"><label>Correntista</label><input type="text" id="glCorrentista"></div>
             </div>
             <button type="button" class="btn-secondary" id="glPreviewBtn" style="margin:12px 0;">Pré-visualizar Parcelas</button>
-            <div class="table-wrapper" style="max-height:260px;overflow:auto;">
-                <table class="data-table">
-                    <thead><tr><th>Vencimento</th><th>Descrição</th><th>Parcela</th><th>Valor</th></tr></thead>
-                    <tbody id="glPreviewBody"></tbody>
-                </table>
-            </div>
+            <div id="glPreview" style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:10px;"></div>
             <div class="modal-footer">
                 <button type="button" class="btn-secondary" id="glCancelar">Cancelar</button>
                 <button type="button" class="btn-primary" id="glGerar">Gerar</button>
@@ -300,9 +296,43 @@
             </div>
             <div class="table-wrapper" style="max-height:360px;overflow:auto;">
                 <table class="data-table">
-                    <thead><tr><th>Vencimento</th><th>Banco</th><th>Correntista</th><th>Valor</th><th>Ações</th></tr></thead>
-                    <tbody id="faturasBody"></tbody>
+                    <thead><tr><th>Vencimento</th><th>Cartão</th><th>Correntista</th><th>Lançamentos</th><th>Valor Total</th><th>Ações</th></tr></thead>
+                    <tbody id="listaFaturasBody"></tbody>
                 </table>
+            </div>
+            <div id="faturaDetalheExpandido" style="display:none;margin-top:12px;"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" id="fecharVerFaturas">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Anexos Salvos -->
+    <div id="modalAnexosSalvos" class="modal" style="display:none;">
+        <div class="modal-box" style="max-width:640px;">
+            <div class="modal-header">
+                <h2>📎 Anexos do Lançamento</h2>
+                <button class="modal-close" id="modalAnexosClose">×</button>
+            </div>
+            <div id="anexosSalvosLista"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" id="anexosSalvarFechar">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Recibo -->
+    <div id="modalRecibo" class="modal" style="display:none;">
+        <div class="modal-box" style="max-width:700px;">
+            <div class="modal-header">
+                <h2>Recibo de Pagamento</h2>
+                <button class="modal-close" id="modalReciboClose">×</button>
+            </div>
+            <div id="reciboConteudo"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" id="fecharRecibo">Fechar</button>
+                <button type="button" class="btn-secondary" id="wordRecibo">📄 Word</button>
+                <button type="button" class="btn-primary" id="imprimirRecibo">🖨 Imprimir / PDF</button>
             </div>
         </div>
     </div>

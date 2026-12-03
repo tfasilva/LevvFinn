@@ -3,7 +3,7 @@ import { auth, db, isRootUser } from './auth.js';
 import { fetchCollectionScoped, isReceitaTipo } from './firestore-helper.js';
 import {
   escapeHtml, uid, parseCurrencyBR, formatCurrency, formatDate,
-  toISODate, getStatusClass, attachFieldValidators, registrarAuditoria
+  toISODate, getStatusClass, attachFieldValidators, registrarAuditoria, exportarWord
 } from './utils.js';
 
 const SITUACOES_RECEBER = ['A Receber', 'Recebido', 'Previsão', 'Vencido', 'Baixado'];
@@ -118,6 +118,7 @@ function initListenersReceber() {
   document.getElementById('modalReciboReceberClose')?.addEventListener('click', fecharModalReciboReceber);
   document.getElementById('fecharReciboReceber')?.addEventListener('click', fecharModalReciboReceber);
   document.getElementById('imprimirReciboReceber')?.addEventListener('click', () => window.print());
+  document.getElementById('wordReciboReceber')?.addEventListener('click', () => exportarWord(document.getElementById('reciboReceberConteudo')?.querySelector('div'), 'recibo-recebimento'));
 
   document.getElementById('recAnexosInput')?.addEventListener('change', handleAnexosReceber);
 }
@@ -180,7 +181,10 @@ async function loadReceberData() {
     tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--text-medium);">Carregando...</td></tr>';
   }
   try {
-    const all = await fetchCollectionScoped('lancamentos');
+    const all = await Promise.race([
+      fetchCollectionScoped('lancamentos'),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Tempo esgotado ao carregar. Recarregue a página.')), 25000))
+    ]);
     let boletos = [];
     try { boletos = await fetchCollectionScoped('boletos'); } catch (e) { console.warn('Boletos indisponíveis:', e); }
     cacheReceber = all
@@ -192,7 +196,7 @@ async function loadReceberData() {
   } catch (err) {
     console.error('Erro ao carregar contas a receber:', err);
     if (tbody) {
-      tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--error-color);">Erro ao carregar recebimentos.</td></tr>';
+      tbody.innerHTML = `<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--error-color);">Erro ao carregar recebimentos: ${escapeHtml(err.message || 'desconhecido')}<br><button class="btn-secondary" style="margin-top:8px;" onclick="location.reload()">🔄 Recarregar</button></td></tr>`;
     }
   }
 }
@@ -257,10 +261,10 @@ function renderTabelaReceber() {
       <tr>
         <td><input type="checkbox" class="rec-lote-cb" value="${escapeHtml(l.id)}"></td>
         <td><span class="status-badge ${getStatusClass(l.situacao)}">${escapeHtml(l.situacao || 'A Receber')}</span></td>
-        <td>${formatDate(l.dtVencimento)}</td>
+        <td><input type="date" class="inline-edit rec-dt-venc" data-id="${escapeHtml(l.id)}" value="${escapeHtml(String(l.dtVencimento || '').slice(0, 10))}" title="Editar vencimento"></td>
         <td>${escapeHtml(clienteNome)}</td>
         <td>${escapeHtml(l.detalhes || '—')}</td>
-        <td>${formatCurrency(l.valor)}</td>
+        <td><input type="number" class="inline-edit rec-vl-valor" data-id="${escapeHtml(l.id)}" value="${Number(l.valor) || 0}" step="0.01" min="0" style="width:110px;" title="Editar valor"></td>
         <td>${escapeHtml(l.correntista || '—')}</td>
         <td>${escapeHtml(l.conta || '—')}</td>
         <td>${escapeHtml(l.planoConta || '—')}</td>
@@ -293,6 +297,54 @@ function renderTabelaReceber() {
   });
   tbody.querySelectorAll('[data-rec-rec]').forEach(btn => {
     btn.addEventListener('click', () => abrirModalReciboReceber(btn.getAttribute('data-rec-rec')));
+  });
+  aplicarEdicaoInlineReceber();
+}
+
+// Edição inline de Vencimento e Valor direto na tabela de manutenção
+function aplicarEdicaoInlineReceber() {
+  const tbody = document.getElementById('receivesTableBody');
+  if (!tbody) return;
+
+  tbody.querySelectorAll('.inline-edit').forEach(input => {
+    input.addEventListener('change', async () => {
+      const id = input.getAttribute('data-id');
+      const item = cacheReceber.find(x => x.id === id);
+      if (!item) return;
+
+      const novoValor = input.classList.contains('rec-vl-valor')
+        ? Number(input.value) || 0
+        : Number(item.valor) || 0;
+      const novoVenc = input.classList.contains('rec-dt-venc')
+        ? input.value
+        : String(item.dtVencimento || '').slice(0, 10);
+
+      if (novoValor <= 0) {
+        alert('O valor deve ser maior que zero.');
+        renderTabelaReceber();
+        return;
+      }
+      if (!novoVenc) {
+        alert('Informe uma data de vencimento válida.');
+        renderTabelaReceber();
+        return;
+      }
+      if (novoValor === (Number(item.valor) || 0) && novoVenc === String(item.dtVencimento || '').slice(0, 10)) return;
+
+      try {
+        await db.collection('lancamentos').doc(id).set({
+          valor: novoValor,
+          dtVencimento: novoVenc,
+          atualizadoEm: new Date().toISOString()
+        }, { merge: true });
+        await registrarAuditoria('receber_editar_inline', { id, valor: novoValor, dtVencimento: novoVenc });
+        item.valor = novoValor;
+        item.dtVencimento = novoVenc;
+      } catch (err) {
+        alert('Erro ao salvar alteração: ' + err.message);
+      }
+      renderTabelaReceber();
+    });
   });
 }
 

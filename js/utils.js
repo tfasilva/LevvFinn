@@ -208,3 +208,27 @@ export async function registrarAuditoria(acao, detalhes = {}) {
     console.warn('Auditoria não registrada:', err);
   }
 }
+
+// Exporta um elemento HTML como arquivo .doc (Word) via blob
+export function exportarWord(elementoHtml, nomeArquivo = 'documento') {
+  if (!elementoHtml) return;
+  const html = elementoHtml.outerHTML || elementoHtml.innerHTML;
+  const conteudo = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+    <head><meta charset="utf-8"><title>${nomeArquivo}</title>
+    <style>
+      body { font-family: Arial, sans-serif; font-size: 12pt; }
+      table { border-collapse: collapse; }
+      td, th { border: 1px solid #333; padding: 6px 10px; }
+    </style>
+    </head><body>${html}</body></html>`;
+  const blob = new Blob(['\ufeff', conteudo], { type: 'application/msword;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${nomeArquivo}.doc`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 500);
+}

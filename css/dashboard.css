@@ -153,7 +153,7 @@ body.dark .header-left h1 {
 /* KPI Cards */
 .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 16px;
     margin-top: 24px;
 }
@@ -173,8 +173,8 @@ body.dark .header-left h1 {
 
 .kpi-header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    gap: 10px;
     margin-bottom: 14px;
 }
 
@@ -369,7 +369,7 @@ body.dark .header-left h1 {
 }
 
 /* Responsive */
-@media (max-width: 768px) {
+@media (max-width: 900px) {
     .kpi-grid {
         grid-template-columns: 1fr 1fr;
     }
@@ -434,7 +434,7 @@ body.dark .header-left h1 {
     max-height: 220px;
 }
 
-/* ===== Ações ===== */
+/* ===== Aï¿½ï¿½es ===== */
 .action-btn {
     border: none; border-radius: 6px; padding: 6px 8px; cursor: pointer; font-size: 13px;
 }

@@ -187,3 +187,32 @@
     .toolbar-actions { margin-left: 0; }
     .form-grid { grid-template-columns: 1fr; }
 }
+/* ===== Edição inline nas tabelas de manutenção ===== */
+.inline-edit {
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 12.5px;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.inline-edit:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.inline-edit:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg-surface);
+  box-shadow: var(--focus-ring);
+  cursor: text;
+}
+
+.inline-edit.dt-venc {
+  width: 130px;
+}

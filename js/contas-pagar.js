@@ -4,7 +4,7 @@ import { fetchCollectionScoped } from './firestore-helper.js';
 import {
   escapeHtml, uid, parseCurrencyBR, formatCurrency, formatDate,
   toISODate, getStatusClass, parseBarcode, attachFieldValidators,
-  registrarAuditoria
+  registrarAuditoria, exportarWord
 } from './utils.js';
 
 const SITUACOES_PAGAR = ['A Pagar', 'Pago', 'Previsão', 'Débito Automático', 'Vencido', 'Baixado'];
@@ -115,6 +115,14 @@ function initListenersPagar() {
   document.getElementById('modalCartaoClose')?.addEventListener('click', fecharModalCartao);
   document.getElementById('cartaoCancelar')?.addEventListener('click', fecharModalCartao);
   document.getElementById('formCartao')?.addEventListener('submit', salvarFaturaCartao);
+  document.getElementById('ccAddItem')?.addEventListener('click', () => { ccItensTemp.push(itemCartaoVazio()); renderItensCartao(); });
+  document.getElementById('ccAddParcelado')?.addEventListener('click', () => {
+    const it = itemCartaoVazio();
+    it.parcelamento = '1/10';
+    it.qtdParcelas = 10;
+    ccItensTemp.push(it);
+    renderItensCartao();
+  });
 
   document.getElementById('btnVerFaturas')?.addEventListener('click', abrirModalVerFaturas);
   document.getElementById('modalVerFaturasClose')?.addEventListener('click', fecharModalVerFaturas);
@@ -123,9 +131,19 @@ function initListenersPagar() {
   document.getElementById('modalReciboClose')?.addEventListener('click', fecharModalRecibo);
   document.getElementById('fecharRecibo')?.addEventListener('click', fecharModalRecibo);
   document.getElementById('imprimirRecibo')?.addEventListener('click', () => window.print());
+  document.getElementById('wordRecibo')?.addEventListener('click', () => exportarWord(document.getElementById('reciboConteudo')?.querySelector('div'), 'recibo-pagamento'));
 
   document.getElementById('codigoBarras')?.addEventListener('change', aplicarCodigoBarras);
   document.getElementById('anexosInput')?.addEventListener('change', handleArquivosAnexos);
+
+  document.getElementById('modalAnexosClose')?.addEventListener('click', () => {
+    const m = document.getElementById('modalAnexosSalvos');
+    if (m) m.style.display = 'none';
+  });
+  document.getElementById('anexosSalvarFechar')?.addEventListener('click', () => {
+    const m = document.getElementById('modalAnexosSalvos');
+    if (m) m.style.display = 'none';
+  });
 }
 
 function toggleCaixaPagamento() {
@@ -156,7 +174,10 @@ async function loadLancamentosPagar() {
     tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--text-medium);">Carregando...</td></tr>';
   }
   try {
-    const all = await fetchCollectionScoped('lancamentos');
+    const all = await Promise.race([
+      fetchCollectionScoped('lancamentos'),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Tempo esgotado ao carregar. Recarregue a página.')), 25000))
+    ]);
     cachePagar = all
       .filter(l => !['receita', 'receber', 'entrada', 'credito'].includes(String(l.tipo || '').toLowerCase()))
       .sort((a, b) => new Date(a.dtVencimento || 0) - new Date(b.dtVencimento || 0));
@@ -165,7 +186,7 @@ async function loadLancamentosPagar() {
   } catch (err) {
     console.error('Erro ao carregar contas a pagar:', err);
     if (tbody) {
-      tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--error-color);">Erro ao carregar lançamentos.</td></tr>';
+      tbody.innerHTML = `<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--error-color);">Erro ao carregar lançamentos: ${escapeHtml(err.message || 'desconhecido')}<br><button class="btn-secondary" style="margin-top:8px;" onclick="location.reload()">🔄 Recarregar</button></td></tr>`;
     }
   }
 }
@@ -225,15 +246,17 @@ function renderTabela() {
     <tr>
       <td><input type="checkbox" class="lote-checkbox" value="${escapeHtml(l.id)}"></td>
       <td><span class="status-badge ${getStatusClass(l.situacao)}">${escapeHtml(l.situacao || 'A Pagar')}</span></td>
-      <td>${formatDate(l.dtVencimento)}</td>
+      <td><input type="date" class="inline-edit dt-venc" data-id="${escapeHtml(l.id)}" value="${escapeHtml(String(l.dtVencimento || '').slice(0, 10))}" title="Editar vencimento"></td>
       <td>${escapeHtml(l.fornecedor || '—')}</td>
       <td>${escapeHtml(l.detalhes || '—')}</td>
-      <td>${formatCurrency(l.valor)}</td>
+      <td><input type="number" class="inline-edit vl-valor" data-id="${escapeHtml(l.id)}" value="${Number(l.valor) || 0}" step="0.01" min="0" style="width:110px;" title="Editar valor"></td>
       <td>${escapeHtml(l.correntista || '—')}</td>
       <td>${escapeHtml(l.conta || '—')}</td>
       <td>${escapeHtml(l.planoConta || '—')}</td>
       <td>${escapeHtml(l.centroCusto || '—')}</td>
-      <td>${(l.anexos && l.anexos.length) ? `📎 ${l.anexos.length}` : '—'}</td>
+      <td>${(l.anexos && l.anexos.length)
+        ? `<button type="button" class="action-btn" data-anexos-id="${escapeHtml(l.id)}" title="Ver anexos">📎 ${l.anexos.length}</button>`
+        : '—'}</td>
       <td>${escapeHtml(l.numDocumento || '—')}</td>
       <td>${formatDate(l.dtPagamento)}</td>
       <td>${l.vlrPago ? formatCurrency(l.vlrPago) : '—'}</td>
@@ -256,6 +279,107 @@ function renderTabela() {
   });
   tbody.querySelectorAll('[data-recibo-id]').forEach(btn => {
     btn.addEventListener('click', () => abrirModalRecibo(btn.getAttribute('data-recibo-id')));
+  });
+  tbody.querySelectorAll('[data-anexos-id]').forEach(btn => {
+    btn.addEventListener('click', () => abrirAnexosSalvos(btn.getAttribute('data-anexos-id')));
+  });
+  aplicarEdicaoInline();
+}
+
+// Lista anexos já salvos no lançamento, com visualizar/baixar/renomear — em modal dedicado
+function abrirAnexosSalvos(lancamentoId) {
+  const item = cachePagar.find(x => x.id === lancamentoId);
+  if (!item || !Array.isArray(item.anexos) || !item.anexos.length) {
+    alert('Nenhum anexo neste lançamento.');
+    return;
+  }
+  const container = document.getElementById('anexosSalvosLista');
+  if (!container) return;
+
+  container.innerHTML = item.anexos.map((a, i) => `
+    <div style="display:flex;align-items:center;gap:8px;padding:10px 8px;border-bottom:1px solid var(--border);">
+      <span style="flex:1;">📎 <strong>${escapeHtml(a.nome)}</strong> <small style="color:var(--text-muted);">(${Math.max(1, Math.round((a.tamanho || 0) / 1024))} KB)</small></span>
+      <button type="button" class="action-btn" data-sv-view="${i}" title="Visualizar">👁️</button>
+      <button type="button" class="action-btn" data-sv-down="${i}" title="Baixar">⬇️</button>
+      <button type="button" class="action-btn editar" data-sv-ren="${i}" title="Renomear">✏️</button>
+    </div>
+  `).join('');
+
+  container.querySelectorAll('[data-sv-view]').forEach(btn => {
+    btn.addEventListener('click', () => visualizarAnexo(item.anexos[parseInt(btn.getAttribute('data-sv-view'), 10)]));
+  });
+  container.querySelectorAll('[data-sv-down]').forEach(btn => {
+    btn.addEventListener('click', () => baixarAnexo(item.anexos[parseInt(btn.getAttribute('data-sv-down'), 10)]));
+  });
+  container.querySelectorAll('[data-sv-ren]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const idx = parseInt(btn.getAttribute('data-sv-ren'), 10);
+      const a = item.anexos[idx];
+      if (!a) return;
+      const novo = prompt('Novo nome do arquivo:', a.nome);
+      if (novo && novo.trim()) {
+        const anexos = item.anexos.map(x => x.id === a.id ? { ...x, nome: novo.trim() } : x);
+        try {
+          await db.collection('lancamentos').doc(lancamentoId).set({ anexos }, { merge: true });
+          await registrarAuditoria('anexo_renomear', { lancamentoId, nome: novo.trim() });
+          item.anexos = anexos;
+          abrirAnexosSalvos(lancamentoId); // re-render
+          renderTabela();
+        } catch (err) {
+          alert('Erro ao renomear: ' + err.message);
+        }
+      }
+    });
+  });
+
+  const modal = document.getElementById('modalAnexosSalvos');
+  if (modal) modal.style.display = 'flex';
+}
+
+// Edição inline de Vencimento e Valor direto na tabela de manutenção
+function aplicarEdicaoInline() {
+  const tbody = document.getElementById('launchesTableBody');
+  if (!tbody) return;
+
+  tbody.querySelectorAll('.inline-edit').forEach(input => {
+    input.addEventListener('change', async () => {
+      const id = input.getAttribute('data-id');
+      const item = cachePagar.find(x => x.id === id);
+      if (!item) return;
+
+      const novoValor = input.classList.contains('vl-valor')
+        ? Number(input.value) || 0
+        : Number(item.valor) || 0;
+      const novoVenc = input.classList.contains('dt-venc')
+        ? input.value
+        : String(item.dtVencimento || '').slice(0, 10);
+
+      if (novoValor <= 0) {
+        alert('O valor deve ser maior que zero.');
+        renderTabela();
+        return;
+      }
+      if (!novoVenc) {
+        alert('Informe uma data de vencimento válida.');
+        renderTabela();
+        return;
+      }
+      if (novoValor === (Number(item.valor) || 0) && novoVenc === String(item.dtVencimento || '').slice(0, 10)) return;
+
+      try {
+        await db.collection('lancamentos').doc(id).set({
+          valor: novoValor,
+          dtVencimento: novoVenc,
+          atualizadoEm: new Date().toISOString()
+        }, { merge: true });
+        await registrarAuditoria('pagar_editar_inline', { id, valor: novoValor, dtVencimento: novoVenc });
+        item.valor = novoValor;
+        item.dtVencimento = novoVenc;
+      } catch (err) {
+        alert('Erro ao salvar alteração: ' + err.message);
+      }
+      renderTabela();
+    });
   });
 }
 
@@ -562,9 +686,18 @@ async function gerarParcelasLotePagar() {
   }
 }
 
+// ===== Fatura de Cartão de Crédito =====
+// Cada fatura tem lançamentos discriminados: compras à vista, parceladas (1/10)
+// e taxas (IOF/juros/anuidade) — o total é a soma, e as parcelas futuras geram
+// lançamentos nos meses subsequentes até terminar o parcelamento.
+
+let ccItensTemp = [];
+
 function abrirModalCartao() {
   const dt = document.getElementById('cartaoVencimento');
   if (dt && !dt.value) dt.value = toISODate(new Date());
+  ccItensTemp = [];
+  renderItensCartao();
   const modal = document.getElementById('modalCartao');
   if (modal) modal.style.display = 'flex';
 }
@@ -574,43 +707,170 @@ function fecharModalCartao() {
   if (modal) modal.style.display = 'none';
 }
 
+function itemCartaoVazio() {
+  return {
+    id: uid('cc_'),
+    parcelamento: '',      // ex "1/10" ou "2/10"
+    qtdParcelas: 1,
+    parcelaAtual: 1,
+    dtCompra: toISODate(new Date()),
+    fornecedor: '',
+    descricao: '',
+    planoConta: '',
+    centroCusto: '',
+    valor: 0,
+    taxas: 0
+  };
+}
+
+function renderItensCartao() {
+  const body = document.getElementById('ccParcelasBody');
+  if (!body) return;
+
+  if (!ccItensTemp.length) {
+    body.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:14px;color:var(--text-medium);">Nenhum lançamento. Use os botões abaixo para adicionar.</td></tr>';
+  } else {
+    body.innerHTML = ccItensTemp.map((it, idx) => `
+      <tr>
+        <td><input type="text" class="cc-item" data-idx="${idx}" data-field="parcelamento" value="${escapeHtml(it.parcelamento)}" placeholder="1/10" style="width:70px;"></td>
+        <td><input type="date" class="cc-item" data-idx="${idx}" data-field="dtCompra" value="${escapeHtml(it.dtCompra)}" style="width:130px;"></td>
+        <td><input type="text" class="cc-item" data-idx="${idx}" data-field="fornecedor" value="${escapeHtml(it.fornecedor)}" placeholder="Fornecedor" style="width:130px;"></td>
+        <td><input type="text" class="cc-item" data-idx="${idx}" data-field="descricao" value="${escapeHtml(it.descricao)}" placeholder="Descrição" style="width:150px;"></td>
+        <td><input type="text" class="cc-item" data-idx="${idx}" data-field="planoConta" value="${escapeHtml(it.planoConta)}" style="width:110px;"></td>
+        <td><input type="text" class="cc-item" data-idx="${idx}" data-field="centroCusto" value="${escapeHtml(it.centroCusto)}" style="width:110px;"></td>
+        <td><input type="number" class="cc-item" data-idx="${idx}" data-field="valor" value="${it.valor}" step="0.01" min="0" style="width:100px;"></td>
+        <td><input type="number" class="cc-item" data-idx="${idx}" data-field="taxas" value="${it.taxas}" step="0.01" min="0" style="width:90px;"></td>
+        <td><strong>${formatCurrency((Number(it.valor) || 0) + (Number(it.taxas) || 0))}</strong></td>
+        <td><button type="button" class="action-btn excluir" data-cc-del="${idx}" title="Remover">🗑️</button></td>
+      </tr>
+    `).join('');
+  }
+
+  body.querySelectorAll('.cc-item').forEach(input => {
+    input.addEventListener('change', () => {
+      const idx = parseInt(input.getAttribute('data-idx'), 10);
+      const field = input.getAttribute('data-field');
+      if (!ccItensTemp[idx]) return;
+      ccItensTemp[idx][field] = input.type === 'number' ? Number(input.value) || 0 : input.value;
+      // parseia "2/10" -> parcela 2 de 10
+      const m = String(ccItensTemp[idx].parcelamento || '').match(/^(\d+)\/(\d+)$/);
+      if (m) {
+        ccItensTemp[idx].parcelaAtual = parseInt(m[1], 10);
+        ccItensTemp[idx].qtdParcelas = parseInt(m[2], 10);
+      }
+      renderItensCartao();
+    });
+  });
+  body.querySelectorAll('[data-cc-del]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ccItensTemp.splice(parseInt(btn.getAttribute('data-cc-del'), 10), 1);
+      renderItensCartao();
+    });
+  });
+
+  const total = ccItensTemp.reduce((a, it) => a + (Number(it.valor) || 0) + (Number(it.taxas) || 0), 0);
+  setTextCC('ccTotalResumo', formatCurrency(total));
+}
+
+function setTextCC(id, text) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
+
 async function salvarFaturaCartao(e) {
   e.preventDefault();
   const cartao = (document.getElementById('cartaoNome')?.value || '').trim();
-  const valor = parseCurrencyBR(document.getElementById('cartaoValor')?.value);
+  const correntista = (document.getElementById('cartaoCorrentista')?.value || '').trim();
   const dtVencimento = document.getElementById('cartaoVencimento')?.value || toISODate(new Date());
   const detalhes = (document.getElementById('cartaoDetalhes')?.value || `Fatura ${cartao}`).trim();
 
-  if (!cartao || valor <= 0) {
-    alert('Preencha o cartão e o valor da fatura.');
+  if (!cartao) {
+    alert('Informe o cartão / banco vinculado.');
+    return;
+  }
+  if (!ccItensTemp.length) {
+    alert('Adicione ao menos um lançamento à fatura.');
+    return;
+  }
+
+  const valorTotal = ccItensTemp.reduce((a, it) => a + (Number(it.valor) || 0) + (Number(it.taxas) || 0), 0);
+  if (valorTotal <= 0) {
+    alert('O valor total da fatura deve ser maior que zero.');
     return;
   }
 
   try {
-    const docData = {
+    // ===== 1) Documento da fatura (resumo + itens discriminados) =====
+    const faturaRef = await db.collection('faturas_cartao').add({
       tipo: 'despesa',
       origem: 'cartao_credito',
       cartao,
+      correntista,
       fornecedor: cartao,
       detalhes,
-      valor,
+      valor: valorTotal,
       dtVencimento,
       situacao: 'A Pagar',
+      itens: ccItensTemp,
+      dtEmissao: toISODate(new Date()),
+      uid: auth?.currentUser?.uid || localStorage.getItem('userUid'),
+      empresaId: localStorage.getItem('empresaId') || null,
+      criadoPor: localStorage.getItem('userEmail') || '',
+      criadoEm: new Date().toISOString()
+    });
+
+    // ===== 2) Lançamento da parcela atual da fatura =====
+    const baseDoc = {
+      tipo: 'despesa',
+      origem: 'cartao_credito',
+      cartao,
+      correntista,
+      fornecedor: cartao,
+      detalhes: `${detalhes} (fatura)`,
+      valor: valorTotal,
+      dtVencimento,
+      situacao: 'A Pagar',
+      faturaId: faturaRef.id,
       dtEmissao: toISODate(new Date()),
       uid: auth?.currentUser?.uid || localStorage.getItem('userUid'),
       empresaId: localStorage.getItem('empresaId') || null,
       criadoPor: localStorage.getItem('userEmail') || '',
       criadoEm: new Date().toISOString()
     };
+    const lancRef = await db.collection('lancamentos').add(baseDoc);
 
-    await Promise.all([
-      db.collection('faturas_cartao').add(docData),
-      db.collection('lancamentos').add(docData)
-    ]);
+    // ===== 3) Parcelamentos futuros: geram lançamentos nos meses subsequentes =====
+    const parcelados = ccItensTemp.filter(it => it.qtdParcelas > 1);
+    const futuros = [];
+    parcelados.forEach(it => {
+      const base = new Date(String(dtVencimento) + 'T12:00:00');
+      for (let p = it.parcelaAtual + 1; p <= it.qtdParcelas; p++) {
+        const dtFutura = new Date(base.getFullYear(), base.getMonth() + (p - it.parcelaAtual), base.getDate());
+        futuros.push({
+          ...baseDoc,
+          detalhes: `${it.descricao || it.fornecedor || 'Compra'} (${p}/${it.qtdParcelas})`,
+          fornecedor: it.fornecedor || cartao,
+          planoConta: it.planoConta || '',
+          centroCusto: it.centroCusto || '',
+          valor: Number(it.valor) || 0,
+          taxas: Number(it.taxas) || 0,
+          dtVencimento: toISODate(dtFutura),
+          parcelaInfo: `${p}/${it.qtdParcelas}`,
+          faturaId: faturaRef.id
+        });
+      }
+    });
+    if (futuros.length) {
+      await Promise.all(futuros.map(f => db.collection('lancamentos').add(f)));
+    }
 
-    await registrarAuditoria('pagar_fatura_cartao', { cartao, valor, dtVencimento });
+    await registrarAuditoria('pagar_fatura_cartao', {
+      faturaId: faturaRef.id, lancamentoId: lancRef.id, cartao, valor: valorTotal,
+      itens: ccItensTemp.length, parcelasFuturas: futuros.length
+    });
     fecharModalCartao();
     await Promise.all([loadLancamentosPagar(), loadFaturasCartao()]);
+    alert(`Fatura salva! ${futuros.length} parcela(s) futura(s) gerada(s) nos meses seguintes.`);
   } catch (err) {
     alert('Erro ao salvar fatura: ' + err.message);
   }
@@ -630,20 +890,111 @@ function abrirModalVerFaturas() {
   const body = document.getElementById('listaFaturasBody');
   if (body) {
     if (!cacheFaturas.length) {
-      body.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:16px;color:var(--text-medium);">Nenhuma fatura registrada.</td></tr>';
+      body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:16px;color:var(--text-medium);">Nenhuma fatura registrada.</td></tr>';
     } else {
-      body.innerHTML = cacheFaturas.map(f => `
-        <tr>
-          <td>${formatDate(f.dtVencimento)}</td>
-          <td>${escapeHtml(f.cartao || '—')}</td>
-          <td>${escapeHtml(f.detalhes || '—')}</td>
-          <td>${formatCurrency(f.valor)}</td>
-        </tr>
-      `).join('');
+      body.innerHTML = cacheFaturas.map(f => {
+        const itens = Array.isArray(f.itens) ? f.itens : [];
+        const qtdFuturas = lancamentosDaFutura(f.id);
+        return `
+          <tr>
+            <td>${formatDate(f.dtVencimento)}</td>
+            <td>${escapeHtml(f.cartao || '—')}</td>
+            <td>${escapeHtml(f.correntista || '—')}</td>
+            <td>${itens.length} lançamento(s)${qtdFuturas ? ` + ${qtdFuturas} parcela(s) futura(s)` : ''}</td>
+            <td>${formatCurrency(f.valor)}</td>
+            <td>
+              <button type="button" class="action-btn" data-fatura-view="${escapeHtml(f.id)}" title="Visualizar fatura">👁️</button>
+              <button type="button" class="action-btn excluir" data-fatura-del="${escapeHtml(f.id)}" title="Excluir fatura e parcelas futuras">🗑️</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
     }
   }
+  body?.querySelectorAll('[data-fatura-view]').forEach(btn => {
+    btn.addEventListener('click', () => visualizarFatura(btn.getAttribute('data-fatura-view')));
+  });
+  body?.querySelectorAll('[data-fatura-del]').forEach(btn => {
+    btn.addEventListener('click', () => excluirFatura(btn.getAttribute('data-fatura-del')));
+  });
   const modal = document.getElementById('modalVerFaturas');
   if (modal) modal.style.display = 'flex';
+}
+
+// conta parcelas futuras geradas da fatura
+function lancamentosDaFutura(faturaId) {
+  return cachePagar.filter(l => l.faturaId === faturaId && l.parcelaInfo).length;
+}
+
+// Expande a fatura mostrando os lançamentos discriminados
+function visualizarFatura(faturaId) {
+  const fatura = cacheFaturas.find(f => f.id === faturaId);
+  const alvo = document.getElementById('faturaDetalheExpandido');
+  if (!fatura || !alvo) return;
+
+  const itens = Array.isArray(fatura.itens) ? fatura.itens : [];
+  const futuras = cachePagar.filter(l => l.faturaId === faturaId && l.parcelaInfo)
+    .sort((a, b) => String(a.dtVencimento).localeCompare(String(b.dtVencimento)));
+
+  alvo.innerHTML = `
+    <div style="border:2px solid var(--accent);border-radius:12px;padding:14px;background:var(--bg-subtle);">
+      <h3 style="margin:0 0 10px;">🧾 ${escapeHtml(fatura.detalhes || 'Fatura')} — ${escapeHtml(fatura.cartao || '')} (${formatDate(fatura.dtVencimento)})</h3>
+      <h4 style="margin:10px 0 6px;">Lançamentos da fatura</h4>
+      <table class="data-table" style="min-width:600px;">
+        <thead><tr><th>Parcelamento</th><th>Data Compra</th><th>Fornecedor</th><th>Descrição</th><th>Plano</th><th>Centro</th><th>Valor</th><th>Taxas</th><th>Total</th></tr></thead>
+        <tbody>
+          ${itens.map(it => `
+            <tr>
+              <td>${escapeHtml(it.parcelamento || 'à vista')}</td>
+              <td>${formatDate(it.dtCompra)}</td>
+              <td>${escapeHtml(it.fornecedor || '—')}</td>
+              <td>${escapeHtml(it.descricao || '—')}</td>
+              <td>${escapeHtml(it.planoConta || '—')}</td>
+              <td>${escapeHtml(it.centroCusto || '—')}</td>
+              <td>${formatCurrency(it.valor)}</td>
+              <td>${it.taxas ? formatCurrency(it.taxas) : '—'}</td>
+              <td><strong>${formatCurrency((Number(it.valor) || 0) + (Number(it.taxas) || 0))}</strong></td>
+            </tr>
+          `).join('') || '<tr><td colspan="9">Sem itens discriminados.</td></tr>'}
+        </tbody>
+      </table>
+      ${futuras.length ? `
+        <h4 style="margin:12px 0 6px;">Parcelas futuras (geradas automaticamente)</h4>
+        <table class="data-table" style="min-width:500px;">
+          <thead><tr><th>Parcela</th><th>Vencimento</th><th>Descrição</th><th>Valor</th></tr></thead>
+          <tbody>
+            ${futuras.map(l => `
+              <tr>
+                <td>${escapeHtml(l.parcelaInfo || '')}</td>
+                <td>${formatDate(l.dtVencimento)}</td>
+                <td>${escapeHtml(l.detalhes || '—')}</td>
+                <td>${formatCurrency(l.valor)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      ` : ''}
+      <div style="text-align:right;margin-top:10px;font-weight:700;font-size:15px;">Total: ${formatCurrency(fatura.valor)}</div>
+    </div>
+  `;
+  alvo.style.display = 'block';
+  alvo.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// Exclui a fatura + lançamentos e parcelas futuras vinculadas
+async function excluirFatura(faturaId) {
+  const fatura = cacheFaturas.find(f => f.id === faturaId);
+  const vinculados = cachePagar.filter(l => l.faturaId === faturaId);
+  if (!confirm(`Excluir a fatura ${fatura?.detalhes || ''} e ${vinculados.length} lançamento(s)/parcela(s) vinculados?`)) return;
+  try {
+    await db.collection('faturas_cartao').doc(faturaId).delete();
+    await Promise.all(vinculados.map(l => db.collection('lancamentos').doc(l.id).delete()));
+    await registrarAuditoria('pagar_fatura_excluir', { faturaId, vinculados: vinculados.length });
+    await Promise.all([loadLancamentosPagar(), loadFaturasCartao()]);
+    abrirModalVerFaturas();
+  } catch (err) {
+    alert('Erro ao excluir fatura: ' + err.message);
+  }
 }
 
 function fecharModalVerFaturas() {
@@ -693,7 +1044,7 @@ function handleArquivosAnexos(e) {
   const files = Array.from(e.target.files || []);
   files.forEach(file => {
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       anexosTempPagar.push({
         id: uid('anx_'),
         nome: file.name,
@@ -702,9 +1053,45 @@ function handleArquivosAnexos(e) {
         dataUrl: reader.result
       });
       renderAnexosPagar();
+      // Tenta detectar código de barras no anexo (imagem) e preenche os campos
+      const parsed = await detectarCodigoBarrasNoAnexo(file);
+      if (parsed) {
+        aplicarCodigoBarras(parsed);
+      }
     };
     reader.readAsDataURL(file);
   });
+}
+
+// Detecta código de barras em imagem anexada usando BarcodeDetector (Chrome/Edge)
+async function detectarCodigoBarrasNoAnexo(file) {
+  if (!file?.type?.startsWith('image/') || !('BarcodeDetector' in window)) return null;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const detector = new window.BarcodeDetector();
+    const codes = await detector.detect(bitmap);
+    if (!codes?.length) return null;
+    return parseBarcode(codes[0].rawValue || '');
+  } catch (_) {
+    return null;
+  }
+}
+
+// Preenche valor/vencimento a partir do código de barras detectado
+function aplicarCodigoBarras(parsed) {
+  if (!parsed) return;
+  const detalhes = document.getElementById('detalhes');
+  if (detalhes && !detalhes.value && parsed.vencimento) {
+    detalhes.value = `Boleto venc. ${formatDate(parsed.vencimento)}`;
+  }
+  if (parsed.valor && document.getElementById('valor')) {
+    document.getElementById('valor').value = parsed.valor.toFixed(2);
+    calcularValorPagoAutomatico();
+  }
+  if (parsed.vencimento) {
+    const dtVenc = document.getElementById('dtVencimento');
+    if (dtVenc) dtVenc.value = parsed.vencimento;
+  }
 }
 
 function renderAnexosPagar() {
@@ -714,7 +1101,80 @@ function renderAnexosPagar() {
     hist.innerHTML = '<small style="color:var(--text-medium);">Nenhum anexo adicionado.</small>';
     return;
   }
-  hist.innerHTML = anexosTempPagar.map(a =>
-    `<div>📎 ${escapeHtml(a.nome)} (${Math.max(1, Math.round((a.tamanho || 0) / 1024))} KB)</div>`
-  ).join('');
+  hist.innerHTML = anexosTempPagar.map((a, idx) => `
+    <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--border);">
+      <span>📎 <strong>${escapeHtml(a.nome)}</strong> <small style="color:var(--text-muted);">(${Math.max(1, Math.round((a.tamanho || 0) / 1024))} KB)</small></span>
+      <button type="button" class="action-btn" data-anx-view="${idx}" title="Visualizar">👁️</button>
+      <button type="button" class="action-btn" data-anx-down="${idx}" title="Baixar">⬇️</button>
+      <button type="button" class="action-btn editar" data-anx-ren="${idx}" title="Renomear">✏️</button>
+      <button type="button" class="action-btn excluir" data-anx-del="${idx}" title="Remover">🗑️</button>
+    </div>
+  `).join('');
+
+  hist.querySelectorAll('[data-anx-view]').forEach(btn => {
+    btn.addEventListener('click', () => visualizarAnexo(anexosTempPagar[parseInt(btn.getAttribute('data-anx-view'), 10)]));
+  });
+  hist.querySelectorAll('[data-anx-down]').forEach(btn => {
+    btn.addEventListener('click', () => baixarAnexo(anexosTempPagar[parseInt(btn.getAttribute('data-anx-down'), 10)]));
+  });
+  hist.querySelectorAll('[data-anx-ren]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const idx = parseInt(btn.getAttribute('data-anx-ren'), 10);
+      const a = anexosTempPagar[idx];
+      if (!a) return;
+      const novo = prompt('Novo nome do arquivo:', a.nome);
+      if (novo && novo.trim()) {
+        a.nome = novo.trim();
+        await registrarAuditoria('anexo_renomear', { nome: a.nome });
+        renderAnexosPagar();
+      }
+    });
+  });
+  hist.querySelectorAll('[data-anx-del]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      anexosTempPagar.splice(parseInt(btn.getAttribute('data-anx-del'), 10), 1);
+      renderAnexosPagar();
+    });
+  });
+}
+
+// Visualiza o anexo em nova aba (imagens e PDFs) ou baixa
+function visualizarAnexo(anexo) {
+  if (!anexo?.dataUrl) return alert('Anexo sem conteúdo.');
+  if (anexo.tipo?.startsWith('image/') || anexo.tipo === 'application/pdf') {
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.write(`<title>${escapeHtml(anexo.nome)}</title><body style="margin:0;display:flex;justify-content:center;background:#333;"><img src="${anexo.dataUrl}" style="max-width:100%;max-height:100%;object-fit:contain;" alt="${escapeHtml(anexo.nome)}"></body>`);
+    }
+  } else {
+    baixarAnexo(anexo);
+  }
+}
+
+// Baixa o anexo
+function baixarAnexo(anexo) {
+  if (!anexo?.dataUrl) return alert('Anexo sem conteúdo.');
+  const a = document.createElement('a');
+  a.href = anexo.dataUrl;
+  a.download = anexo.nome || 'anexo';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+// Renomeia anexo já salvo no lançamento
+async function renomearAnexoSalvo(lancamentoId, anexoId, nomeAtual) {
+  const novo = prompt('Novo nome do arquivo:', nomeAtual);
+  if (!novo || !novo.trim()) return;
+  const item = cachePagar.find(x => x.id === lancamentoId);
+  if (!item || !Array.isArray(item.anexos)) return;
+  const anexos = item.anexos.map(a => a.id === anexoId ? { ...a, nome: novo.trim() } : a);
+  try {
+    await db.collection('lancamentos').doc(lancamentoId).set({ anexos }, { merge: true });
+    await registrarAuditoria('anexo_renomear', { lancamentoId, nome: novo.trim() });
+    item.anexos = anexos;
+    renderTabela();
+  } catch (err) {
+    alert('Erro ao renomear: ' + err.message);
+  }
 }

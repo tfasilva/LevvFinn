@@ -167,7 +167,10 @@
   function initPasswordToggles() {
     document.querySelectorAll("[data-password-toggle]").forEach((button) => {
       button.addEventListener("click", () => {
-        const input = document.getElementById(button.getAttribute("aria-controls") || "");
+        let input = document.getElementById(button.getAttribute("aria-controls") || "");
+        if (!(input instanceof HTMLInputElement)) {
+          input = button.parentElement ? button.parentElement.querySelector("input") : null;
+        }
         if (!(input instanceof HTMLInputElement)) return;
 
         const isVisible = input.type === "password";
@@ -177,16 +180,11 @@
         button.setAttribute("aria-pressed", String(isVisible));
         button.title = label;
 
-        const openEye = button.querySelector("[data-eye-open]");
-        const closedEye = button.querySelector("[data-eye-closed]");
+        const openEye = button.querySelector("[data-eye-open], .eye-open");
+        const closedEye = button.querySelector("[data-eye-closed], .eye-closed");
         if (openEye && closedEye) {
-          if (isVisible) {
-            openEye.setAttribute("hidden", "");
-            closedEye.removeAttribute("hidden");
-          } else {
-            openEye.removeAttribute("hidden");
-            closedEye.setAttribute("hidden", "");
-          }
+          openEye.style.display = isVisible ? "none" : "";
+          closedEye.style.display = isVisible ? "" : "none";
         }
       });
     });
@@ -267,15 +265,57 @@
     validateCPF
   });
 
+  const NAV_ICONS = {
+    "dashboard.html": '<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>',
+    "contas-pagar.html": '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    "contas-receber.html": '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+    "fluxo-caixa.html": '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',
+    "relatorios.html": '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+    "documentos.html": '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+    "gestao.html": '<line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/>',
+    "contas.html": '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>',
+    "usuarios.html": '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    "root.html": '<path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>',
+    "auditoria.html": '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+    "configuracao.html": '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/'
+  };
+
+  function initNavIcons() {
+    const currentPage = (location.pathname.split("/").pop() || "index.html").toLowerCase();
+    document.querySelectorAll(".sidebar-nav a.nav-item").forEach((link) => {
+      const href = (link.getAttribute("href") || "").toLowerCase();
+
+      // Estado ativo correto: apenas a página atual
+      const isActive = href === currentPage;
+      link.classList.toggle("active", isActive);
+
+      // Injeta ícone se ainda não tiver um
+      if (!link.querySelector("svg") && NAV_ICONS[href]) {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", "2");
+        svg.setAttribute("stroke-linecap", "round");
+        svg.setAttribute("stroke-linejoin", "round");
+        svg.innerHTML = NAV_ICONS[href];
+        link.insertBefore(svg, link.firstChild);
+      }
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
+    initNavIcons();
     initSidebar();
     initAccessibility();
     initPasswordToggles();
     initPermissionPresets();
     initNavGroups();
+    const isLoginPage = /(^|\/)index\.html$/i.test(location.pathname.split("/").pop() || "index.html");
+    if (isLoginPage) return; // não mostrar "Sair" na tela de login
     const btn = document.createElement('button');
     btn.textContent = 'Sair';
-    btn.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:9999;padding:8px 14px;border-radius:8px;border:none;background:#dc2626;color:#fff;cursor:pointer;';
+    btn.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:9999;padding:9px 16px;border-radius:10px;border:none;background:#dc2626;color:#fff;cursor:pointer;font-weight:600;box-shadow:0 4px 12px rgba(220,38,38,0.35);';
     btn.addEventListener('click', async () => {
       try { await (window.firebase?.auth?.().signOut?.() || Promise.resolve()); } catch(_) {}
       localStorage.clear();

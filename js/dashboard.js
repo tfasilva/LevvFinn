@@ -46,24 +46,66 @@ async function carregarDashboard() {
       else despesas += v;
     });
 
-    const saldoContas = contas.reduce((acc, c) => {
-      let s = Number(c.saldoInicial || 0);
-      lancamentos.forEach(l => {
-        if (l.conta === c.nome) {
-          s += (isReceitaTipo(l.tipo) ? 1 : -1) * (Number(l.valor) || 0);
-        }
-      });
-      return acc + s;
-    }, 0);
+    const isPago = (l) => ['Pago', 'Recebido', 'Baixado'].includes(l.situacao);
+    const isReceita = (l) => isReceitaTipo(l.tipo);
 
-    const saldoLiquido = (contas.length ? saldoContas : 0) + (receitas - despesas);
+    // ===== Saldos: realizado (só lançamentos quitados) e previsto (tudo) =====
+    const saldoPorConta = contas.map(c => {
+      const lancsConta = lancamentos.filter(l => l.conta === c.nome);
+      const saldoInicial = Number(c.saldoInicial || 0);
+      const realizado = lancsConta.reduce((acc, l) => {
+        if (!isPago(l)) return acc;
+        return acc + (isReceita(l) ? 1 : -1) * (Number(l.valor) || 0);
+      }, saldoInicial);
+      const previsto = lancsConta.reduce((acc, l) =>
+        acc + (isReceita(l) ? 1 : -1) * (Number(l.valor) || 0), realizado);
+      return { nome: c.nome, tipo: c.tipo || 'corrente', saldoInicial, realizado, previsto };
+    });
+
+    const totalSaldoInicial = saldoPorConta.reduce((a, c) => a + c.saldoInicial, 0);
+    const totalRealizado = saldoPorConta.reduce((a, c) => a + c.realizado, 0);
+    const totalPrevisto = saldoPorConta.reduce((a, c) => a + c.previsto, 0);
+
+    // Saldos por tipo de conta (corrente, poupança, investimento)
+    const somarTipo = (tipos) => saldoPorConta
+      .filter(c => tipos.some(t => String(c.tipo || '').toLowerCase().includes(t)))
+      .reduce((a, c) => a + c.realizado, 0);
+    const saldoCorrente = somarTipo(['corrente']);
+    const saldoPoupanca = somarTipo(['poupança', 'poupanca']);
+    const saldoInvestimento = somarTipo(['invest']);
+    const saldoOutros = saldoPorConta
+      .filter(c => !['corrente', 'poupança', 'poupanca', 'invest'].some(t => String(c.tipo || '').toLowerCase().includes(t)))
+      .reduce((a, c) => a + c.realizado, 0);
+
+    // Receitas previstas = receitas em aberto (A Receber/Previsão) ainda não recebidas
+    const receitasPrevistas = lancamentos
+      .filter(l => isReceita(l) && !isPago(l))
+      .reduce((acc, l) => acc + (Number(l.valor) || 0), 0);
+
+    const fluxoCaixa = totalRealizado - totalPrevisto === 0
+      ? receitas - despesas
+      : totalRealizado;
+    const nomeEmpresa = localStorage.getItem('empresaNome') || '';
 
     setText('kpiReceitas', formatCurrency(receitas));
+    setText('kpiReceitasPrevistas', formatCurrency(receitasPrevistas));
+    setText('kpiFluxo', formatCurrency(receitas - despesas));
     setText('kpiDespesas', formatCurrency(despesas));
-    setText('kpiSaldo', formatCurrency(saldoLiquido));
-    setText('kpiContas', String(contas.length));
+    setText('kpiSaldo', formatCurrency(totalRealizado));
+    setText('kpiContas', String(lancamentos.length));
+    setText('kpiSaldoInicial', formatCurrency(totalSaldoInicial));
+    setText('kpiSaldoFinalRealizado', formatCurrency(totalRealizado));
+    setText('kpiSaldoFinalPrevisto', formatCurrency(totalPrevisto));
+    setText('kpiSaldoCorrente', formatCurrency(saldoCorrente));
+    setText('kpiSaldoPoupanca', formatCurrency(saldoPoupanca));
+    setText('kpiSaldoInvestimento', formatCurrency(saldoInvestimento));
+    setText('kpiSaldoOutros', formatCurrency(saldoOutros));
+    ['kpiReceitas', 'kpiReceitasPrevistas', 'kpiFluxo', 'kpiDespesas', 'kpiSaldo', 'kpiContas']
+      .forEach(id => setEmpresaLabel(id, nomeEmpresa));
 
     renderTabelaRecentes(recentes.slice(0, 10));
+    renderProximosVencimentos(lancamentos);
+    renderSaldoPorConta(saldoPorConta);
     renderGraficos(recentes, receitas, despesas);
   } catch (err) {
     console.error('Erro ao carregar dashboard:', err);
@@ -73,6 +115,59 @@ async function carregarDashboard() {
 function setText(id, text) {
   const el = document.getElementById(id);
   if (el) el.textContent = text;
+}
+
+function setEmpresaLabel(id, empresa) {
+  const el = document.getElementById(id + 'Empresa');
+  if (el) el.textContent = empresa ? `Empresa: ${empresa}` : '';
+}
+
+// Tabela de posição bancária por conta: inicial, realizado e previsto
+function renderSaldoPorConta(saldoPorConta) {
+  const tbody = document.getElementById('dashboardSaldoContasBody');
+  if (!tbody) return;
+  if (!saldoPorConta.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:18px;color:var(--text-medium);">Nenhuma conta cadastrada.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = saldoPorConta.map(c => `
+    <tr>
+      <td><strong>${escapeHtml(c.nome)}</strong><br><small style="color:var(--text-muted);">${escapeHtml(c.tipo)}</small></td>
+      <td>${formatCurrency(c.saldoInicial)}</td>
+      <td style="color:${c.realizado >= 0 ? 'var(--success-text)' : 'var(--danger-text)'};font-weight:600;">${formatCurrency(c.realizado)}</td>
+      <td style="color:${c.previsto >= 0 ? 'var(--info-text)' : 'var(--danger-text)'};font-weight:600;">${formatCurrency(c.previsto)}</td>
+      <td>${formatCurrency(c.previsto - c.realizado)}</td>
+    </tr>
+  `).join('');
+}
+
+// Próximos vencimentos: pendências com vencimento futuro (ou vencidas hoje)
+function renderProximosVencimentos(lancamentos) {
+  const tbody = document.getElementById('dashboardVencimentosBody');
+  if (!tbody) return;
+  const hoje = new Date().toISOString().slice(0, 10);
+  const proximos = lancamentos
+    .filter(l => {
+      const venc = String(l.dtVencimento || '').slice(0, 10);
+      const pago = ['Pago', 'Recebido', 'Baixado'].includes(l.situacao);
+      return venc && !pago && venc >= hoje;
+    })
+    .sort((a, b) => String(a.dtVencimento).localeCompare(String(b.dtVencimento)))
+    .slice(0, 10);
+
+  if (!proximos.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:18px;color:var(--text-medium);">Nenhum vencimento futuro pendente.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = proximos.map(l => `
+    <tr>
+      <td>${formatDate(l.dtVencimento)}</td>
+      <td>${escapeHtml(l.situacao || '—')}</td>
+      <td>${escapeHtml(l.detalhes || l.descricao || '—')}</td>
+      <td>${escapeHtml(l.fornecedor || l.cliente || '—')}</td>
+      <td>${formatCurrency(l.valor)}</td>
+    </tr>
+  `).join('');
 }
 
 function renderTabelaRecentes(lista) {

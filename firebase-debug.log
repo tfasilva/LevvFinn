@@ -1,0 +1,147 @@
+[debug] [2026-12-03T20:36:57.480Z] ----------------------------------------------------------------------
+[debug] [2026-12-03T20:36:57.485Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\thiag\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js deploy --only firestore:rules --project levfin-gf
+[debug] [2026-12-03T20:36:57.486Z] CLI Version:   15.37.0
+[debug] [2026-12-03T20:36:57.486Z] Platform:      win32
+[debug] [2026-12-03T20:36:57.486Z] Node Version:  v24.21.0
+[debug] [2026-12-03T20:36:57.486Z] Detected Agent: unknown
+[debug] [2026-12-03T20:36:57.486Z] Time:          Thu Dec 03 2026 16:36:57 GMT-0400 (Horário Padrão do Amazonas)
+[debug] [2026-12-03T20:36:57.486Z] ----------------------------------------------------------------------
+[debug] 
+[error] 
+[error] Error: Not in a Firebase app directory (could not locate firebase.json)
+[debug] [2026-12-03T20:37:24.612Z] ----------------------------------------------------------------------
+[debug] [2026-12-03T20:37:24.615Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\thiag\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js deploy --only firestore:rules --project levfin-gf
+[debug] [2026-12-03T20:37:24.616Z] CLI Version:   15.37.0
+[debug] [2026-12-03T20:37:24.616Z] Platform:      win32
+[debug] [2026-12-03T20:37:24.617Z] Node Version:  v24.21.0
+[debug] [2026-12-03T20:37:24.617Z] Detected Agent: unknown
+[debug] [2026-12-03T20:37:24.617Z] Time:          Thu Dec 03 2026 16:37:24 GMT-0400 (Horário Padrão do Amazonas)
+[debug] [2026-12-03T20:37:24.618Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-12-03T20:37:26.941Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-12-03T20:37:26.942Z] > authorizing via signed-in user (ppileco@gmail.com)
+[debug] [2026-12-03T20:37:26.942Z] [iam] checking project levfin-gf for permissions ["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]
+[debug] [2026-12-03T20:37:26.962Z] Checked if tokens are valid: false, expires at: 1796260048583
+[debug] [2026-12-03T20:37:26.962Z] Checked if tokens are valid: false, expires at: 1796260048583
+[debug] [2026-12-03T20:37:26.963Z] > refreshing access token with scopes: []
+[debug] [2026-12-03T20:37:26.970Z] >>> [apiv2][query] POST https://www.googleapis.com/oauth2/v3/token [none]
+[debug] [2026-12-03T20:37:26.970Z] >>> [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-12-03T20:37:27.275Z] <<< [apiv2][status] POST https://www.googleapis.com/oauth2/v3/token 200
+[debug] [2026-12-03T20:37:27.275Z] <<< [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-12-03T20:37:27.288Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/levfin-gf:testIamPermissions [none]
+[debug] [2026-12-03T20:37:27.289Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/levfin-gf:testIamPermissions  x-goog-user-project=levfin-gf
+[debug] [2026-12-03T20:37:27.289Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/levfin-gf:testIamPermissions {"permissions":["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]}
+[debug] [2026-12-03T20:37:28.270Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/levfin-gf:testIamPermissions 200
+[debug] [2026-12-03T20:37:28.271Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/levfin-gf:testIamPermissions {"permissions":["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]}
+[info] 
+[info] === Deploying to 'levfin-gf'...
+[info] 
+[info] i  deploying firestore 
+[info] i  firestore: ensuring required API firestore.googleapis.com is enabled... 
+[info] i  firestore: ensuring required API firestore.googleapis.com is enabled... 
+[debug] [2026-12-03T20:37:28.274Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:37:28.275Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:37:28.275Z] >>> [apiv2][query] GET https://firestore.googleapis.com/v1/projects/levfin-gf/databases/(default) [none]
+[debug] [2026-12-03T20:37:28.557Z] <<< [apiv2][status] GET https://firestore.googleapis.com/v1/projects/levfin-gf/databases/(default) 200
+[debug] [2026-12-03T20:37:28.557Z] <<< [apiv2][body] GET https://firestore.googleapis.com/v1/projects/levfin-gf/databases/(default) {"name":"projects/levfin-gf/databases/(default)","uid":"21d51a4e-984b-465d-bd94-f57ee2c1b1c5","createTime":"2026-12-03T00:12:05.587690Z","updateTime":"2026-12-03T00:12:05.587690Z","locationId":"southamerica-east1","type":"FIRESTORE_NATIVE","concurrencyMode":"PESSIMISTIC","versionRetentionPeriod":"3600s","earliestVersionTime":"2026-12-03T19:37:28.733979Z","appEngineIntegrationMode":"DISABLED","keyPrefix":"i","pointInTimeRecoveryEnablement":"POINT_IN_TIME_RECOVERY_DISABLED","deleteProtectionState":"DELETE_PROTECTION_DISABLED","databaseEdition":"STANDARD","freeTier":true,"realtimeUpdatesMode":"REALTIME_UPDATES_MODE_ENABLED","etag":"IP6DgNOLuJgDMPGw9ef5tZgD"}
+[info] i  cloud.firestore: checking firebase/firestore.rules for compilation errors... 
+[debug] [2026-12-03T20:37:28.566Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:37:28.566Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:37:28.566Z] >>> [apiv2][query] POST https://firebaserules.googleapis.com/v1/projects/levfin-gf:test [none]
+[debug] [2026-12-03T20:37:28.566Z] >>> [apiv2][body] POST https://firebaserules.googleapis.com/v1/projects/levfin-gf:test [omitted]
+[debug] [2026-12-03T20:37:29.972Z] <<< [apiv2][status] POST https://firebaserules.googleapis.com/v1/projects/levfin-gf:test 200
+[debug] [2026-12-03T20:37:29.972Z] <<< [apiv2][body] POST https://firebaserules.googleapis.com/v1/projects/levfin-gf:test {}
+[info] +  cloud.firestore: rules file firebase/firestore.rules compiled successfully 
+[debug] [2026-12-03T20:37:29.974Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:37:29.974Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:37:29.974Z] >>> [apiv2][query] GET https://firebaserules.googleapis.com/v1/projects/levfin-gf/releases pageSize=10&pageToken=
+[debug] [2026-12-03T20:37:30.439Z] <<< [apiv2][status] GET https://firebaserules.googleapis.com/v1/projects/levfin-gf/releases 200
+[debug] [2026-12-03T20:37:30.439Z] <<< [apiv2][body] GET https://firebaserules.googleapis.com/v1/projects/levfin-gf/releases {"releases":[{"name":"projects/levfin-gf/releases/cloud.firestore","rulesetName":"projects/levfin-gf/rulesets/aca7ea1d-70cd-4b57-842f-c32994206349","createTime":"2026-12-03T00:12:24.012710Z","updateTime":"2026-12-03T19:51:48.659489Z"}]}
+[debug] [2026-12-03T20:37:30.440Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:37:30.440Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:37:30.440Z] >>> [apiv2][query] GET https://firebaserules.googleapis.com/v1/projects/levfin-gf/rulesets/aca7ea1d-70cd-4b57-842f-c32994206349 [none]
+[debug] [2026-12-03T20:37:31.530Z] <<< [apiv2][status] GET https://firebaserules.googleapis.com/v1/projects/levfin-gf/rulesets/aca7ea1d-70cd-4b57-842f-c32994206349 200
+[debug] [2026-12-03T20:37:31.531Z] <<< [apiv2][body] GET https://firebaserules.googleapis.com/v1/projects/levfin-gf/rulesets/aca7ea1d-70cd-4b57-842f-c32994206349 [omitted]
+[info] i  firestore: uploading rules firebase/firestore.rules... 
+[debug] [2026-12-03T20:37:31.533Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:37:31.533Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:37:31.533Z] >>> [apiv2][query] POST https://firebaserules.googleapis.com/v1/projects/levfin-gf/rulesets [none]
+[debug] [2026-12-03T20:37:31.533Z] >>> [apiv2][body] POST https://firebaserules.googleapis.com/v1/projects/levfin-gf/rulesets [omitted]
+[debug] [2026-12-03T20:37:32.797Z] <<< [apiv2][status] POST https://firebaserules.googleapis.com/v1/projects/levfin-gf/rulesets 200
+[debug] [2026-12-03T20:37:32.797Z] <<< [apiv2][body] POST https://firebaserules.googleapis.com/v1/projects/levfin-gf/rulesets {"name":"projects/levfin-gf/rulesets/4b9996ee-9b3c-442a-bc33-dd830defdec0","source":{"files":[{"content":"rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n\n    // ===== Funções auxiliares =====\n    // Lê o papel (role) do usuário autenticado na coleção \"usuarios\"\n    function userData() {\n      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;\n    }\n\n    function isAuthenticated() {\n      return request.auth != null;\n    }\n\n    function isRoot() {\n      return isAuthenticated() && userData().role == 'root';\n    }\n\n    function isAdmin() {\n      return isAuthenticated() && userData().role == 'admin';\n    }\n\n    function isStaff() {\n      return isAuthenticated() && userData().role in ['root', 'admin', 'funcionario'];\n    }\n\n    // ===== Coleção: usuarios (papéis de acesso) =====\n    match /usuarios/{uid} {\n      // O próprio usuário pode ler seu registro; root/admin leem todos.\n      allow read: if isAuthenticated();\n      // Apenas o root pode alterar papéis existentes.\n      allow update, delete: if isRoot();\n      // Auto-registro (1º acesso): o usuário recém-autenticado cria o próprio doc.\n      // Sem doc de papel anterior, o próprio usuário pode se cadastrar como admin/root.\n      allow create: if isAuthenticated() && request.auth.uid == uid\n                    && request.resource.data.uid == uid\n                    && request.resource.data.ativo == true\n                    && request.resource.data.role in ['root', 'admin'];\n      // Admin/root pode criar docs de usuários que acabou de autenticar.\n      allow create: if isAuthenticated() && (\n                      get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.role in ['root', 'admin']\n                    )\n                    && request.resource.data.role in ['colaborador', 'funcionario', 'admin'];\n    }\n\n    // ===== Coleção: empresas (dados da empresa) =====\n    match /empresas/{empresaId} {\n      allow read: if isStaff();\n      // Auto-cadastro da empresa no 1º acesso (usuário recém-autenticado, sem doc de papel ainda)\n      allow create: if isAuthenticated() && request.resource.data.adminEmail == request.auth.token.email;\n      allow update: if isRoot();\n      allow delete: if isRoot();\n    }\n\n    // ===== Coleção: controle (marcadores de setup) =====\n    match /controle/{doc} {\n      allow read: if isStaff();\n      allow write: if isRoot() || (isAuthenticated() && doc == 'setup');\n    }\n\n    // ===== Financeiro: lançamentos (pagar/receber/fluxo/cartão) =====\n    match /lancamentos/{doc} {\n        allow read, create, update: if isAuthenticated();\n        allow delete: if isAuthenticated();\n    }\n\n    // ===== Documentos (arquivo digital) =====\n    match /documentos/{doc} {\n      allow read: if isStaff();\n      allow create, update: if isStaff();\n      allow delete: if isRoot() || isAdmin();\n    }\n\n    // ===== Gestão: cadastros base =====\n    match /fornecedores/{doc} { allow read, write: if isStaff(); }\n    match /clientes/{doc} { allow read, write: if isStaff(); }\n    match /centros-custo/{doc} { allow read, write: if isStaff(); }\n    match /plano-contas/{doc} { allow read, write: if isStaff(); }\n    match /correntistas/{doc} { allow read, write: if isStaff(); }\n    match /tipos-documento/{doc} { allow read, write: if isStaff(); }\n    match /agrupamentos/{doc} { allow read, write: if isStaff(); }\n\n    // ===== Contas (corrente, poupança, investimentos) =====\n    match /contas/{doc} {\n      allow read: if isStaff();\n      allow create, update: if isStaff();\n      allow delete: if isRoot() || isAdmin();\n    }\n\n    // ===== Boletos =====\n    match /boletos/{doc} {\n      allow read, create, update: if isAuthenticated();\n      allow delete: if isRoot() || isAdmin();\n    }\n\n    // ===== Auditoria (relatório de alterações / LGPD) =====\n    match /auditoria/{doc} {\n      allow read: if isRoot() || isAdmin();\n      allow create: if isStaff();\n      allow update, delete: if isRoot();\n    }\n\n    // ===== Bloqueio padrão =====\n    match /{document=**} {\n      allow read, write: if false;\n    }\n  }\n}","name":"firebase/firestore.rules"}]},"createTime":"2026-12-03T20:37:32.851695Z","metadata":{"services":["cloud.firestore"]}}
+[debug] [2026-12-03T20:37:32.797Z] [rules] created ruleset projects/levfin-gf/rulesets/4b9996ee-9b3c-442a-bc33-dd830defdec0
+[debug] [2026-12-03T20:37:32.797Z] [rules] releasing cloud.firestore with ruleset projects/levfin-gf/rulesets/4b9996ee-9b3c-442a-bc33-dd830defdec0
+[debug] [2026-12-03T20:37:32.798Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:37:32.798Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:37:32.798Z] >>> [apiv2][query] PATCH https://firebaserules.googleapis.com/v1/projects/levfin-gf/releases/cloud.firestore [none]
+[debug] [2026-12-03T20:37:32.798Z] >>> [apiv2][body] PATCH https://firebaserules.googleapis.com/v1/projects/levfin-gf/releases/cloud.firestore {"release":{"name":"projects/levfin-gf/releases/cloud.firestore","rulesetName":"projects/levfin-gf/rulesets/4b9996ee-9b3c-442a-bc33-dd830defdec0"}}
+[debug] [2026-12-03T20:37:33.508Z] <<< [apiv2][status] PATCH https://firebaserules.googleapis.com/v1/projects/levfin-gf/releases/cloud.firestore 200
+[debug] [2026-12-03T20:37:33.508Z] <<< [apiv2][body] PATCH https://firebaserules.googleapis.com/v1/projects/levfin-gf/releases/cloud.firestore {"name":"projects/levfin-gf/releases/cloud.firestore","rulesetName":"projects/levfin-gf/rulesets/4b9996ee-9b3c-442a-bc33-dd830defdec0","createTime":"2026-12-03T00:12:24.012710Z","updateTime":"2026-12-03T20:37:33.562123Z"}
+[debug] [2026-12-03T20:37:33.508Z] [rules] updated release projects/levfin-gf/releases/cloud.firestore
+[info] +  firestore: released rules firebase/firestore.rules to cloud.firestore 
+[info] 
+[info] +  Deploy complete! 
+[info] 
+[info] Project Console: https://console.firebase.google.com/project/levfin-gf/overview
+[debug] [2026-12-03T20:51:37.167Z] ----------------------------------------------------------------------
+[debug] [2026-12-03T20:51:37.170Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\thiag\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js deploy --only firestore:rules --project levfin-gf
+[debug] [2026-12-03T20:51:37.171Z] CLI Version:   15.37.0
+[debug] [2026-12-03T20:51:37.171Z] Platform:      win32
+[debug] [2026-12-03T20:51:37.171Z] Node Version:  v24.21.0
+[debug] [2026-12-03T20:51:37.171Z] Detected Agent: unknown
+[debug] [2026-12-03T20:51:37.171Z] Time:          Thu Dec 03 2026 16:51:37 GMT-0400 (Horário Padrão do Amazonas)
+[debug] [2026-12-03T20:51:37.171Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-12-03T20:51:39.235Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-12-03T20:51:39.235Z] > authorizing via signed-in user (ppileco@gmail.com)
+[debug] [2026-12-03T20:51:39.235Z] [iam] checking project levfin-gf for permissions ["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]
+[debug] [2026-12-03T20:51:39.249Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:51:39.250Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:51:39.251Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/levfin-gf:testIamPermissions [none]
+[debug] [2026-12-03T20:51:39.251Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/levfin-gf:testIamPermissions  x-goog-user-project=levfin-gf
+[debug] [2026-12-03T20:51:39.251Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/levfin-gf:testIamPermissions {"permissions":["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]}
+[debug] [2026-12-03T20:51:40.288Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/levfin-gf:testIamPermissions 200
+[debug] [2026-12-03T20:51:40.289Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/levfin-gf:testIamPermissions {"permissions":["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]}
+[info] 
+[info] === Deploying to 'levfin-gf'...
+[info] 
+[info] i  deploying firestore 
+[info] i  firestore: ensuring required API firestore.googleapis.com is enabled... 
+[info] i  firestore: ensuring required API firestore.googleapis.com is enabled... 
+[debug] [2026-12-03T20:51:40.293Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:51:40.293Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:51:40.293Z] >>> [apiv2][query] GET https://firestore.googleapis.com/v1/projects/levfin-gf/databases/(default) [none]
+[debug] [2026-12-03T20:51:40.540Z] <<< [apiv2][status] GET https://firestore.googleapis.com/v1/projects/levfin-gf/databases/(default) 200
+[debug] [2026-12-03T20:51:40.541Z] <<< [apiv2][body] GET https://firestore.googleapis.com/v1/projects/levfin-gf/databases/(default) {"name":"projects/levfin-gf/databases/(default)","uid":"21d51a4e-984b-465d-bd94-f57ee2c1b1c5","createTime":"2026-12-03T00:12:05.587690Z","updateTime":"2026-12-03T00:12:05.587690Z","locationId":"southamerica-east1","type":"FIRESTORE_NATIVE","concurrencyMode":"PESSIMISTIC","versionRetentionPeriod":"3600s","earliestVersionTime":"2026-12-03T19:51:40.727060Z","appEngineIntegrationMode":"DISABLED","keyPrefix":"i","pointInTimeRecoveryEnablement":"POINT_IN_TIME_RECOVERY_DISABLED","deleteProtectionState":"DELETE_PROTECTION_DISABLED","databaseEdition":"STANDARD","freeTier":true,"realtimeUpdatesMode":"REALTIME_UPDATES_MODE_ENABLED","etag":"INfHoemOuJgDMPGw9ef5tZgD"}
+[info] i  cloud.firestore: checking firebase/firestore.rules for compilation errors... 
+[debug] [2026-12-03T20:51:40.549Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:51:40.550Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:51:40.550Z] >>> [apiv2][query] POST https://firebaserules.googleapis.com/v1/projects/levfin-gf:test [none]
+[debug] [2026-12-03T20:51:40.550Z] >>> [apiv2][body] POST https://firebaserules.googleapis.com/v1/projects/levfin-gf:test [omitted]
+[debug] [2026-12-03T20:51:41.921Z] <<< [apiv2][status] POST https://firebaserules.googleapis.com/v1/projects/levfin-gf:test 200
+[debug] [2026-12-03T20:51:41.921Z] <<< [apiv2][body] POST https://firebaserules.googleapis.com/v1/projects/levfin-gf:test {}
+[info] +  cloud.firestore: rules file firebase/firestore.rules compiled successfully 
+[debug] [2026-12-03T20:51:41.923Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:51:41.923Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:51:41.923Z] >>> [apiv2][query] GET https://firebaserules.googleapis.com/v1/projects/levfin-gf/releases pageSize=10&pageToken=
+[debug] [2026-12-03T20:51:42.395Z] <<< [apiv2][status] GET https://firebaserules.googleapis.com/v1/projects/levfin-gf/releases 200
+[debug] [2026-12-03T20:51:42.395Z] <<< [apiv2][body] GET https://firebaserules.googleapis.com/v1/projects/levfin-gf/releases {"releases":[{"name":"projects/levfin-gf/releases/cloud.firestore","rulesetName":"projects/levfin-gf/rulesets/4b9996ee-9b3c-442a-bc33-dd830defdec0","createTime":"2026-12-03T00:12:24.012710Z","updateTime":"2026-12-03T20:37:33.562123Z"}]}
+[debug] [2026-12-03T20:51:42.395Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:51:42.395Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:51:42.396Z] >>> [apiv2][query] GET https://firebaserules.googleapis.com/v1/projects/levfin-gf/rulesets/4b9996ee-9b3c-442a-bc33-dd830defdec0 [none]
+[debug] [2026-12-03T20:51:43.503Z] <<< [apiv2][status] GET https://firebaserules.googleapis.com/v1/projects/levfin-gf/rulesets/4b9996ee-9b3c-442a-bc33-dd830defdec0 200
+[debug] [2026-12-03T20:51:43.503Z] <<< [apiv2][body] GET https://firebaserules.googleapis.com/v1/projects/levfin-gf/rulesets/4b9996ee-9b3c-442a-bc33-dd830defdec0 [omitted]
+[info] i  firestore: latest version of firebase/firestore.rules already up to date, skipping upload... 
+[debug] [2026-12-03T20:51:43.504Z] [rules] releasing cloud.firestore with ruleset projects/levfin-gf/rulesets/4b9996ee-9b3c-442a-bc33-dd830defdec0
+[debug] [2026-12-03T20:51:43.505Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:51:43.505Z] Checked if tokens are valid: true, expires at: 1796333846275
+[debug] [2026-12-03T20:51:43.505Z] >>> [apiv2][query] PATCH https://firebaserules.googleapis.com/v1/projects/levfin-gf/releases/cloud.firestore [none]
+[debug] [2026-12-03T20:51:43.505Z] >>> [apiv2][body] PATCH https://firebaserules.googleapis.com/v1/projects/levfin-gf/releases/cloud.firestore {"release":{"name":"projects/levfin-gf/releases/cloud.firestore","rulesetName":"projects/levfin-gf/rulesets/4b9996ee-9b3c-442a-bc33-dd830defdec0"}}
+[debug] [2026-12-03T20:51:44.813Z] <<< [apiv2][status] PATCH https://firebaserules.googleapis.com/v1/projects/levfin-gf/releases/cloud.firestore 200
+[debug] [2026-12-03T20:51:44.813Z] <<< [apiv2][body] PATCH https://firebaserules.googleapis.com/v1/projects/levfin-gf/releases/cloud.firestore {"name":"projects/levfin-gf/releases/cloud.firestore","rulesetName":"projects/levfin-gf/rulesets/4b9996ee-9b3c-442a-bc33-dd830defdec0","createTime":"2026-12-03T00:12:24.012710Z","updateTime":"2026-12-03T20:51:44.868636Z"}
+[debug] [2026-12-03T20:51:44.813Z] [rules] updated release projects/levfin-gf/releases/cloud.firestore
+[info] +  firestore: released rules firebase/firestore.rules to cloud.firestore 
+[info] 
+[info] +  Deploy complete! 
+[info] 
+[info] Project Console: https://console.firebase.google.com/project/levfin-gf/overview
