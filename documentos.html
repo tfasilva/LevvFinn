@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LevvFinn - Gestão de Documentos</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <h2>LevvFinn</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <ul>
+                    <li><a href="dashboard.html" class="nav-item active"><span>Dashboard</span></a></li>
+                    <li><a href="contas-pagar.html" class="nav-item"><span>Contas a Pagar</span></a></li>
+                    <li><a href="contas-receber.html" class="nav-item"><span>Contas a Receber</span></a></li>
+                    <li><a href="fluxo-caixa.html" class="nav-item"><span>Fluxo de Caixa</span></a></li>
+                    <li><a href="relatorios.html" class="nav-item"><span>Relatórios</span></a></li>
+                    <li><a href="documentos.html" class="nav-item active"><span>Documentos</span></a></li>
+                    <li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
+                </ul>
+            </nav>
+        </aside>
+        <main class="main-content">
+            <header class="header">
+                <div class="header-left">
+                    <h1>Gestão de Documentos</h1>
+                </div>
+                <div class="header-right">
+                    <span class="user-info">Admin</span>
+                </div>
+            </header>
+            
+            <section class="documents-section">
+                <h2>Arquivo Digital de Documentos</h2>
+                
+                <div class="doc-upload">
+                    <h3>Upload de Documentos</h3>
+                    <div class="attach-field" style="border-color: var(--primary-color);">
+                        <div class="attach-label">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary-color)" stroke-width="2">
+                                <polyline points="20 6 9 17 4 12"/>
+                            </svg>
+                            <span>Arraste aqui ou clique para selecionar</span>
+                        </div>
+                        <p class="attach-hint">Formatos: PDF, JPG, PNG, DOCX (máx 10MB)</p>
+                        <input type="file" accept=".pdf,.jpg,.png,.docx">
+                    </div>
+                    
+                    <div class="upload-zones">
+                        <div class="zone">
+                            <input type="file" hidden>
+                            <div class="zone-icon">
+                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="3" y="3" width="7" height="7"/>
+                                    <rect x="14" y="3" width="7" height="7"/>
+                                    <rect x="3" y="14" width="7" height="7"/>
+                                    <rect x="14" y="14" width="7" height="7"/>
+                                </svg>
+                            </div>
+                            <div class="zone-text">Clique para selecionar</div>
+                            <div class="zone-file">Arraste arquivos aqui</div>
+                        </div>
+                        <div class="zone">
+                            <input type="file" hidden>
+                            <div class="zone-icon">
+                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="20 6 9 17 4 12"/>
+                                </svg>
+                            </div>
+                            <div class="zone-text">Outros arquivos</div>
+                            <div class="zone-file">Arraste arquivos aqui</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <h3>Tipos de Documentos</h3>
+                <div class="document-types">
+                    <div class="type-tag">Fatura</div>
+                    <div class="type-tag">Recibo</div>
+                    <div class="type-tag">Contrato</div>
+                    <div class="type-tag">Nota Fiscal</div>
+                    <div class="type-label">Outros</div>
+                </div>
+                
+                <h3>Documentos Vinculados a Parcelas</h3>
+                <div class="linked-documents">
+                    <!-- Documentos serão listados aqui -->
+                    <p style="color: var(--text-medium); padding: 20px;">Nenhum documento vinculado</p>
+                </div>
+            </section>
+        </main>
+    </div>
+    <script src="js/documentos.js"></script>
+</body>
+</html>

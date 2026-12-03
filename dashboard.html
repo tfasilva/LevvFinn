@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LevvFinn - Dashboard Executivo</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <h2>LevvFinn</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <ul>
+                    <li><a href="dashboard.html" class="nav-item active"><span>Dashboard</span></a></li>
+                    <li><a href="contas-pagar.html" class="nav-item"><span>Contas a Pagar</span></a></li>
+                    <li><a href="contas-receber.html" class="nav-item"><span>Contas a Receber</span></a></li>
+                    <li><a href="fluxo-caixa.html" class="nav-item"><span>Fluxo de Caixa</span></a></li>
+                    <li><a href="relatorios.html" class="nav-item"><span>Relatórios</span></a></li>
+                    <li><a href="documentos.html" class="nav-item"><span>Documentos</span></a></li>
+                    <li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
+                </ul>
+            </nav>
+        </aside>
+        <main class="main-content">
+            <header class="header">
+                <div class="header-left">
+                    <h1>Dashboard Executivo</h1>
+                    <p>Visão geral da gestão financeira</p>
+                </div>
+                <div class="header-right">
+                    <span class="user-info">Bem-vindo, Admin</span>
+                    <div class="user-menu"></div>
+                </div>
+            </header>
+            <section class="kpi-cards">
+                <div class="kpi-grid">
+                    <!-- Cards serão carregados via JS -->
+                </div>
+            </section>
+            <section class="charts-section">
+                <div class="section-header">
+                    <h2>Indicadores Recentes</h2>
+                    <div class="header-actions">
+                        <select id="periodSelect" class="period-selector">
+                            <option value="7">Últimos 7 dias</option>
+                            <option value="30" selected>Últimos 30 dias</option>
+                            <option value="90">Últimos 90 dias</option>
+                            <option value="365">Último ano</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="charts-grid">
+                    <div class="chart-card" id="receitaCard"></div>
+                    <div class="chart-card" id="pagamentoCard"></div>
+                    <div class="chart-card" id="fluxoCard"></div>
+                </div>
+            </section>
+            <section class="recent-movements">
+                <div class="section-header">
+                    <h2>Movimentações Recentes</h2>
+                </div>
+                <div class="movements-list" id="movementsList"></div>
+            </section>
+            <section class="upcoming-payments">
+                <div class="section-header">
+                    <h2>Pagamentos Pré-visualizados</h2>
+                </div>
+                <div class="upcoming-list" id="upcomingList"></div>
+            </section>
+        </main>
+    </div>
+    <script src="js/dashboard.js"></script>
+</body>
+</html>

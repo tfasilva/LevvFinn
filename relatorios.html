@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LevvFinn - Relatórios</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <h2>LevvFinn</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <ul>
+                    <li><a href="dashboard.html" class="nav-item active"><span>Dashboard</span></a></li>
+                    <li><a href="contas-pagar.html" class="nav-item"><span>Contas a Pagar</span></a></li>
+                    <li><a href="contas-receber.html" class="nav-item"><span>Contas a Receber</span></a></li>
+                    <li><a href="fluxo-caixa.html" class="nav-item"><span>Fluxo de Caixa</span></a></li>
+                    <li><a href="relatorios.html" class="nav-item active"><span>Relatórios</span></a></li>
+                    <li><a href="documentos.html" class="nav-item"><span>Documentos</span></a></li>
+                    <li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
+                </ul>
+            </nav>
+        </aside>
+        <main class="main-content">
+            <header class="header">
+                <div class="header-left">
+                    <h1>Relatórios</h1>
+                </div>
+                <div class="header-right">
+                    <span class="user-info">Admin</span>
+                </div>
+            </header>
+            
+            <section class="reports-filter">
+                <div class="filter-group">
+                    <label>Tipo de Relatório</label>
+                    <select id="reportType">
+                        <option value="extrato-mensal">Extrato Mensal</option>
+                        <option value="extrato-periodo">Extrato por Período</option>
+                        <option value="fluxo-caixa">Fluxo de Caixa Detalhado</option>
+                        <option value="diario-de-caixa">Diário de Caixa</option>
+                        <option value="posicao-bancaria">Posição Bancária</option>
+                        <option value="dre">DRE (Demonstração de Resultados)</option>
+                        <option value="movimentacao-bancaria">Movimentação Bancária</option>
+                        <option listagem-cliente">Listagem de Clientes</option>
+                        <option listagem-fornecedor">Listagem de Fornecedores</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Período</label>
+                    <select id="reportPeriod">
+                        <option value="30">Últimos 30 dias</option>
+                        <option value="90">Últimos 90 dias</option>
+                        <option value="365">Último ano</option>
+                    </select>
+                </div>
+                <button class="btn-primary" style="padding: 10px 20px; margin-top: 12px;">Gerar Relatório</button>
+            </section>
+            
+            <section class="reports-results">
+                <div id="reportsLoader" style="text-align: center; padding: 40px; color: var(--text-medium);">
+                    <svg class="spinner" width="40" height="40" viewBox="0 0 50 50" fill="none">
+                        <circle cx="25" cy="25" r="18" stroke="var(--primary-color)" stroke-width="5" opacity="0.5"/>
+                    </svg>
+                    <span style="margin-top: 12px; display: block;">Gerando relatório...</span>
+                </div>
+                <div id="reportsContent" style="display: none; margin-top: 24px;">
+                    <!-- Conteúdo do relatório será inserido aqui -->
+                </div>
+            </section>
+            
+            <section class="export-options">
+                <h3>Exportar</h3>
+                <div class="export-buttons">
+                    <button class="export-btn" style="background: var(--primary-color);">Exportar Excel</button>
+                    <button class="export-btn" style="background: var(--secondary-color);">Exportar PDF</button>
+                    <button class="export-btn" style="background: var(--warning-color);">Exportar CSV</button>
+                </div>
+            </section>
+        </main>
+    </div>
+    <script src="js/relatorios.js"></script>
+</body>
+</html>
