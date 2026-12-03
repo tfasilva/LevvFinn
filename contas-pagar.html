@@ -5,24 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LevvFinn - Contas a Pagar</title>
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/ui.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link rel="stylesheet" href="css/contas-pagar.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+    <link rel="manifest" href="assets/manifest.webmanifest">
+    <meta name="theme-color" content="#2f4f6f">
+    <link rel="apple-touch-icon" href="assets/favicon.png">
 </head>
 <body>
     <div class="app-container">
         <aside class="sidebar">
-            <div class="sidebar-logo">
-                <h2>LevvFinn</h2>
-            </div>
+            <div class="sidebar-logo"><img src="assets/Logo_LevFin.png" alt="LevvFinn" style="max-width:120px;height:auto;border-radius:8px;"></div>
             <nav class="sidebar-nav">
                 <ul>
-                    <li><a href="dashboard.html" class="nav-item active"><span>Dashboard</span></a></li>
-                    <li><a href="contas-pagar.html" class="nav-item"><span>Contas a Pagar</span></a></li>
+                    <li><a href="dashboard.html" class="nav-item"><span>Dashboard</span></a></li>
+                    <li><a href="contas-pagar.html" class="nav-item active"><span>Contas a Pagar</span></a></li>
                     <li><a href="contas-receber.html" class="nav-item"><span>Contas a Receber</span></a></li>
                     <li><a href="fluxo-caixa.html" class="nav-item"><span>Fluxo de Caixa</span></a></li>
                     <li><a href="relatorios.html" class="nav-item"><span>Relatórios</span></a></li>
                     <li><a href="documentos.html" class="nav-item"><span>Documentos</span></a></li>
-                    <li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
+                    <li><a href="gestao.html" class="nav-item"><span>Gestão</span></a></li><li><a href="contas.html" class="nav-item"><span>Contas</span></a></li><li><a href="usuarios.html" class="nav-item"><span>Usuários</span></a></li><li><a href="root.html" class="nav-item"><span>Painel Root</span></a></li><li><a href="auditoria.html" class="nav-item"><span>Auditoria</span></a></li><li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
                 </ul>
             </nav>
         </aside>
@@ -30,20 +35,153 @@
             <header class="header">
                 <div class="header-left">
                     <h1>Contas a Pagar</h1>
+                    <p>Manutenção, baixa em lote e geração de contas</p>
                 </div>
                 <div class="header-right">
-                    <span class="user-info">Admin</span>
+                    <button class="btn-primary" id="btnNovo" style="width:auto;padding:10px 18px;">+ Novo Lançamento</button>
                 </div>
             </header>
+
             <section class="content-section">
-                <h2>Lançamentos de Contas a Pagar</h2>
-                <p>Lista de contas a pagar</p>
+                <div class="toolbar">
+                    <select id="situacaoFilter" class="period-selector">
+                        <option value="all">Todas as situações</option>
+                    </select>
+                    <select id="fornecedorFilter" class="period-selector">
+                        <option value="all">Todos os fornecedores</option>
+                    </select>
+                    <input type="date" id="periodFilter" class="period-selector" title="Filtrar por vencimento">
+                    <div class="toolbar-actions">
+                        <button class="btn-secondary" id="btnSolicitar">Solicitar pagamento</button>
+                        <button class="btn-secondary" id="btnBaixaLote">Baixar selecionados</button>
+                        <button class="btn-secondary" id="btnExcluirLote">Excluir selecionados</button>
+                        <button class="btn-secondary" id="btnGerarLote">Gerar em lote</button>
+                    </div>
+                </div>
+
+                <div class="table-wrapper">
+                    <table class="data-table" id="launchesTable">
+                        <thead>
+                            <tr>
+                                <th><input type="checkbox" id="selectAllLote"></th>
+                                <th>Situação</th>
+                                <th>Vencimento</th>
+                                <th>Fornecedor/Cliente</th>
+                                <th>Detalhes</th>
+                                <th>Valor</th>
+                                <th>Correntista</th>
+                                <th>Conta</th>
+                                <th>Plano de Conta</th>
+                                <th>Centro de Custo</th>
+                                <th>Anexos</th>
+                                <th>Nº Documento</th>
+                                <th>Dt Pagamento</th>
+                                <th>Vlr Pago</th>
+                                <th>Criado por</th>
+                                <th>Emissão</th>
+                                <th>Criado em</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="launchesTableBody">
+                            <tr><td colspan="18" style="text-align:center;padding:20px;color:var(--text-medium);">Carregando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </section>
         </main>
     </div>
+
+    <!-- Modal de Lançamento -->
+    <div id="modalLancamento" class="modal" style="display:none;">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 id="modalTitle">Novo Lançamento</h2>
+                <button class="modal-close" id="modalClose">×</button>
+            </div>
+            <form id="formLancamento">
+                <input type="hidden" id="docId">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="situacao">Situação *</label>
+                        <select id="situacao" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="dtEmissao">Emissão *</label>
+                        <input type="date" id="dtEmissao" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="dtVencimento">Vencimento *</label>
+                        <input type="date" id="dtVencimento" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="fornecedorCliente">Fornecedor/Cliente *</label>
+                        <input type="text" id="fornecedorCliente" required placeholder="Nome completo / Razão social">
+                    </div>
+                    <div class="form-group">
+                        <label for="detalhes">Detalhes *</label>
+                        <input type="text" id="detalhes" required placeholder="Descrição do lançamento">
+                    </div>
+                    <div class="form-group">
+                        <label for="valor">Valor (R$) *</label>
+                        <input type="number" id="valor" step="0.01" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="correntista">Correntista</label>
+                        <input type="text" id="correntista">
+                    </div>
+                    <div class="form-group">
+                        <label for="conta">Conta</label>
+                        <input type="text" id="conta">
+                    </div>
+                    <div class="form-group">
+                        <label for="planoConta">Plano de Conta</label>
+                        <input type="text" id="planoConta">
+                    </div>
+                    <div class="form-group">
+                        <label for="centroCusto">Centro de Custo</label>
+                        <input type="text" id="centroCusto">
+                    </div>
+                    <div class="form-group">
+                        <label for="nrDocumento">Nº Documento</label>
+                        <input type="text" id="nrDocumento">
+                    </div>
+                    <div class="form-group">
+                        <label for="anexos">Anexos</label>
+                        <select id="anexos"><option value="não">Não</option><option value="sim">Sim</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="dtPagamento">Dt Pagamento</label>
+                        <input type="date" id="dtPagamento">
+                    </div>
+                    <div class="form-group">
+                        <label for="vlrPago">Vlr Pago (R$)</label>
+                        <input type="number" id="vlrPago" step="0.01" min="0">
+                    </div>
+                    <div class="form-group">
+                        <label for="tipo">Tipo</label>
+                        <select id="tipo">
+                            <option value="pagamento">Conta a Pagar</option>
+                            <option value="cartao">Fatura Cartão</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="nParcelas">Parcelas (deixe 1 para à vista)</label>
+                        <input type="number" id="nParcelas" min="1" value="1">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" id="btnCancelar">Cancelar</button>
+                    <button type="submit" class="btn-primary">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
     <script type="module" src="js/contas-pagar.js"></script>
+    <script src="js/ui.js"></script>
 </body>
 </html>

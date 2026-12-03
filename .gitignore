@@ -1,0 +1,5 @@
+# Nunca versionar credenciais
+firebase/service-account.json
+firebase/service-account*.json
+*.key
+.env

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LevvFinn - Contas</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/ui.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link rel="stylesheet" href="css/contas-pagar.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+    <link rel="manifest" href="assets/manifest.webmanifest">
+    <meta name="theme-color" content="#2f4f6f">
+    <link rel="apple-touch-icon" href="assets/favicon.png">
+</head>
+<body>
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="sidebar-logo"><img src="assets/Logo_LevFin.png" alt="LevvFinn" style="max-width:120px;height:auto;border-radius:8px;"></div>
+            <nav class="sidebar-nav">
+                <ul>
+                    <li><a href="dashboard.html" class="nav-item"><span>Dashboard</span></a></li>
+                    <li><a href="contas-pagar.html" class="nav-item"><span>Contas a Pagar</span></a></li>
+                    <li><a href="contas-receber.html" class="nav-item"><span>Contas a Receber</span></a></li>
+                    <li><a href="fluxo-caixa.html" class="nav-item"><span>Fluxo de Caixa</span></a></li>
+                    <li><a href="relatorios.html" class="nav-item"><span>Relatórios</span></a></li>
+                    <li><a href="documentos.html" class="nav-item"><span>Documentos</span></a></li>
+                    <li><a href="gestao.html" class="nav-item"><span>Gestão</span></a></li>
+                    <li><a href="contas.html" class="nav-item active"><span>Contas</span></a></li>
+                    <li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
+                </ul>
+            </nav>
+        </aside>
+        <main class="main-content">
+            <header class="header">
+                <div class="header-left">
+                    <h1>Contas</h1>
+                    <p>Conta corrente, poupança e investimentos</p>
+                </div>
+                <div class="header-right">
+                    <button class="btn-secondary" id="btnEncontro">Encontro de contas</button>
+                    <button class="btn-secondary" id="btnTransferir">Transferência</button>
+                    <button class="btn-secondary" id="btnAplicar">Aplicação/Resgate</button>
+                    <button class="btn-primary" id="btnNovaConta" style="width:auto;padding:10px 18px;">+ Nova Conta</button>
+                </div>
+            </header>
+
+            <section class="kpi-cards" style="margin-bottom:24px;">
+                <div class="kpi-grid">
+                    <div class="kpi-card"><div class="kpi-header"><span>Saldo Total</span></div><div class="kpi-setup" id="saldoTotal" style="color:var(--primary-color);">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-header"><span>Contas</span></div><div class="kpi-setup" id="qtdContas">0</div></div>
+                </div>
+            </section>
+
+            <section class="content-section">
+                <div class="table-wrapper">
+                    <table class="data-table" id="contasTable" style="min-width:700px;">
+                        <thead>
+                            <tr><th>Nome</th><th>Tipo</th><th>Banco</th><th>Saldo</th><th>Ações</th></tr>
+                        </thead>
+                        <tbody id="contasBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="content-section" style="margin-top:24px;">
+                <div class="section-header"><h2 id="tituloLancamentos">Lançamentos</h2></div>
+                <div class="table-wrapper">
+                    <table class="data-table" id="lancamentosTable" style="min-width:700px;">
+                        <thead>
+                            <tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Valor</th><th>Ações</th></tr>
+                        </thead>
+                        <tbody id="lancamentosBody"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal Conta -->
+    <div id="modalConta" class="modal" style="display:none;">
+        <div class="modal-box">
+            <div class="modal-header"><h2 id="modalContaTitle">Nova Conta</h2><button class="modal-close" id="modalContaClose">×</button></div>
+            <form id="formConta">
+                <input type="hidden" id="contaId">
+                <div class="form-grid">
+                    <div class="form-group"><label for="cNome">Nome *</label><input id="cNome" required></div>
+                    <div class="form-group"><label for="cTipo">Tipo *</label>
+                        <select id="cTipo"><option>Corrente</option><option>Poupança</option><option>Investimento</option></select>
+                    </div>
+                    <div class="form-group"><label for="cBanco">Banco</label><input id="cBanco"></div>
+                    <div class="form-group"><label for="cSaldo">Saldo Inicial (R$)</label><input type="number" id="cSaldo" step="0.01" min="0" value="0"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" id="btnContaCancelar">Cancelar</button>
+                    <button type="submit" class="btn-primary">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Lançamento/Transferência/Aplicação -->
+    <div id="modalMov" class="modal" style="display:none;">
+        <div class="modal-box">
+            <div class="modal-header"><h2 id="modalMovTitle">Lançamento</h2><button class="modal-close" id="modalMovClose">×</button></div>
+            <form id="formMov">
+                <input type="hidden" id="movId">
+                <input type="hidden" id="movModo">
+                <div class="form-grid">
+                    <div class="form-group" id="mTipoGroup"><label for="mTipo">Tipo *</label>
+                        <select id="mTipo"><option value="credito">Crédito (entrada)</option><option value="debito">Débito (saída)</option></select>
+                    </div>
+                    <div class="form-group"><label for="mConta">Conta *</label><select id="mConta" required></select></div>
+                    <div class="form-group" id="mContaDestinoGroup" style="display:none;"><label for="mContaDestino">Conta de Destino *</label><select id="mContaDestino"></select></div>
+                    <div class="form-group"><label for="mValor">Valor (R$) *</label><input type="number" id="mValor" step="0.01" min="0" required></div>
+                    <div class="form-group"><label for="mData">Data *</label><input type="date" id="mData" required></div>
+                    <div class="form-group"><label for="mDescricao">Descrição</label><input id="mDescricao"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" id="btnMovCancelar">Cancelar</button>
+                    <button type="submit" class="btn-primary">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
+    <script type="module" src="js/contas.js"></script>
+    <script src="js/ui.js"></script>
+</body>
+</html>

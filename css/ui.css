@@ -1,0 +1,83 @@
+/* LevvFinn - Acessibilidade, menu colapsável e utilitários globais */
+
+/* ===== Skip link (acessibilidade) ===== */
+.skip-link {
+    position: absolute;
+    left: -999px;
+    top: 0;
+    background: var(--primary-color);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 0 0 8px 0;
+    z-index: 10000;
+    transition: left 0.2s;
+}
+.skip-link:focus { left: 0; }
+
+/* ===== Foco visível reforçado ===== */
+:focus-visible {
+    outline: 3px solid var(--focus-ring, #ffbf47);
+    outline-offset: 2px;
+}
+
+/* ===== Botão hambúrguer ===== */
+.menu-toggle {
+    display: none;
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 1001;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 10px;
+    background: var(--primary-color);
+    color: #fff;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+.menu-toggle svg { width: 24px; height: 24px; }
+
+/* ===== Sidebar colapsável ===== */
+.sidebar {
+    transition: transform 0.28s ease, width 0.28s ease;
+}
+body.sidebar-collapsed .sidebar {
+    transform: translateX(-100%);
+}
+body.sidebar-collapsed .main-content {
+    margin-left: 0;
+}
+
+/* ===== VLibras ===== */
+vlibras-app, .vlibras-widget { z-index: 10002; }
+
+/* ===== Alto contraste / movimento reduzido ===== */
+@media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+}
+
+/* ===== Responsivo: menu vira overlay ===== */
+@media (max-width: 768px) {
+    .menu-toggle { display: flex; }
+    .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 100vh;
+        z-index: 1000;
+        box-shadow: 2px 0 12px rgba(0,0,0,0.2);
+    }
+    .main-content { margin-left: 0; }
+}
+
+/* ===== Indicador de campo obrigatório ===== */
+.req-required::after {
+    content: " *";
+    color: var(--error-color);
+}
+
+/* ===== Toast acessível ===== */
+[role="alert"] { font-weight: 600; }

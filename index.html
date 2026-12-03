@@ -5,13 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LevvFinn - Sistema de Gestão Financeira</title>
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/ui.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+    <link rel="manifest" href="assets/manifest.webmanifest">
+    <meta name="theme-color" content="#2f4f6f">
+    <link rel="apple-touch-icon" href="assets/favicon.png">
 </head>
 <body>
     <div class="login-container">
         <div class="login-box">
             <div class="logo">
-                <h1>LevvFinn</h1>
+                <img src="assets/Logo_LevFin.png" alt="LevvFinn" style="max-width:150px;height:auto;border-radius:12px;">
                 <p>Sistema de Gestão Financeira</p>
             </div>
             
@@ -69,7 +75,15 @@
                 </div>
                 <div class="form-group">
                     <label>Senha do Administrador</label>
-                    <input type="password" id="senhaAdmin" required placeholder="Mínimo 6 caracteres">
+                    <div class="password-wrapper">
+                        <input type="password" id="senhaAdmin" required placeholder="Mínimo 6 caracteres">
+                        <button type="button" id="toggleSenhaAdmin" class="toggle-password" aria-label="Mostrar senha">
+                            <svg class="eye-open" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <svg class="eye-closed" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                        </button>
+                    </div>
+                    <div class="password-strength"><div class="password-strength-bar" id="strengthBar"></div></div>
+                    <small class="password-strength-label" id="strengthLabel"></small>
                 </div>
                 <button type="submit" class="btn-primary" style="width: 100%;">Cadastrar Empresa e Admin</button>
             </form>
@@ -79,5 +93,6 @@
             </div>
         </div>
     </div>
+    <script src="js/ui.js"></script>
 </body>
 </html>

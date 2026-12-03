@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LevvFinn - Auditoria</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/ui.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link rel="stylesheet" href="css/contas-pagar.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+    <link rel="manifest" href="assets/manifest.webmanifest">
+    <meta name="theme-color" content="#2f4f6f">
+    <link rel="apple-touch-icon" href="assets/favicon.png">
+</head>
+<body>
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="sidebar-logo"><img src="assets/Logo_LevFin.png" alt="LevvFinn" style="max-width:120px;height:auto;border-radius:8px;"></div>
+            <nav class="sidebar-nav">
+                <ul>
+                    <li><a href="dashboard.html" class="nav-item"><span>Dashboard</span></a></li>
+                    <li><a href="contas-pagar.html" class="nav-item"><span>Contas a Pagar</span></a></li>
+                    <li><a href="contas-receber.html" class="nav-item"><span>Contas a Receber</span></a></li>
+                    <li><a href="fluxo-caixa.html" class="nav-item"><span>Fluxo de Caixa</span></a></li>
+                    <li><a href="relatorios.html" class="nav-item"><span>Relatórios</span></a></li>
+                    <li><a href="documentos.html" class="nav-item"><span>Documentos</span></a></li>
+                    <li><a href="gestao.html" class="nav-item"><span>Gestão</span></a></li>
+                    <li><a href="contas.html" class="nav-item"><span>Contas</span></a></li>
+                    <li><a href="usuarios.html" class="nav-item"><span>Usuários</span></a></li>
+                    <li><a href="root.html" class="nav-item"><span>Painel Root</span></a></li>
+                    <li><a href="auditoria.html" class="nav-item active"><span>Auditoria</span></a></li>
+                    <li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
+                </ul>
+            </nav>
+        </aside>
+        <main class="main-content">
+            <header class="header">
+                <div class="header-left">
+                    <h1>Auditoria</h1>
+                    <p>Relatório geral de alterações (LGPD)</p>
+                </div>
+                <div class="header-right">
+                    <button class="btn-secondary" id="btnExport">Exportar CSV</button>
+                </div>
+            </header>
+
+            <section class="content-section">
+                <div class="table-wrapper">
+                    <table class="data-table" id="auditoriaTable" style="min-width:800px;">
+                        <thead>
+                            <tr><th>Data/Hora</th><th>Usuário</th><th>Ação</th><th>Entidade</th><th>Documento</th><th>Detalhes</th></tr>
+                        </thead>
+                        <tbody id="auditoriaBody"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
+    <script type="module" src="js/auditoria.js"></script>
+    <script src="js/ui.js"></script>
+</body>
+</html>

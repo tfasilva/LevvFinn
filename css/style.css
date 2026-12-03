@@ -2,15 +2,17 @@
 /* Cores intuitivas e design profissional */
 
 :root {
-    /* Cores principais */
-    --primary-color: #1a73e8;      /* Azul principal - ações primárias */
-    --primary-dark: #1557b0;
-    --primary-light: #d6e4f8;
-    --secondary-color: #34a853;   /* Verde - sucesso, positivo */
-    --secondary-dark: #2e7d32;
-    --warning-color: #fbbc05;     /* Amareviso - atenção, cuidado */
-    --error-color: #ea4335;       /* Vermelho - erro, negativo */
-    --info-color: #1976d2;        /* Azul info */
+    /* Cores principais (derivadas da logo LevvFinn - navy/teal) */
+    --primary-color: #2f4f6f;      /* Azul-aço principal */
+    --primary-dark: #1f3550;
+    --primary-light: #dce7f0;
+    --secondary-color: #2e7d32;   /* Verde - sucesso, positivo */
+    --secondary-dark: #1b5e20;
+    --warning-color: #f9a825;     /* Âmbar - atenção */
+    --error-color: #c62828;       /* Vermelho - erro, negativo */
+    --info-color: #487890;        /* Azul-aço claro (destaque da logo) */
+    --brand-dark: #1b2a3a;        /* Navy escuro da logo */
+    --brand-teal: #204040;        /* Teal escuro da logo */
     
     /* Cores de situação de pagamento */
     --situation-apagar: #fbbc05;   /* A Pagar - Amarelo */
@@ -33,6 +35,7 @@
     /* Bordas */
     --border: #dee2e6;
     --border-focus: #80bdff;
+    --focus-ring: #ffbf47;
 }
 
 * {
@@ -156,6 +159,28 @@ body {
 .toggle-password:focus-visible {
     outline: 2px solid var(--border-focus);
     outline-offset: 1px;
+}
+
+.password-strength {
+    margin-top: 8px;
+    height: 6px;
+    background: var(--bg-gray);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.password-strength-bar {
+    height: 100%;
+    width: 0;
+    background: var(--error-color);
+    transition: width 0.3s, background 0.3s;
+}
+
+.password-strength-label {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text-medium);
 }
 
 .btn-primary {

@@ -22,6 +22,8 @@ if (!firebase.apps.length) {
 export const auth = firebase.auth();
 export const db = firebase.firestore();
 
+import { passwordStrength, validateEmail } from './utils.js';
+
 // === FUNÇÕES DE AUTENTICAÇÃO ===
 
 // Função de login - usa firebase global
@@ -168,6 +170,16 @@ document.getElementById('formPrimeiroAcesso')?.addEventListener('submit', async 
         return;
     }
 
+    if (!validateEmail(emailAdmin)) {
+        showToast('E-mail do administrador inválido.', 'error');
+        return;
+    }
+
+    if (senhaAdmin.length < 6) {
+        showToast('A senha deve ter pelo menos 6 caracteres.', 'error');
+        return;
+    }
+
     const db = firebase.firestore();
 
     try {
@@ -228,6 +240,32 @@ document.getElementById('toggleSenha')?.addEventListener('click', function () {
     eyeOpen.style.display = mostrar ? 'none' : '';
     eyeClosed.style.display = mostrar ? '' : 'none';
     this.setAttribute('aria-label', mostrar ? 'Ocultar senha' : 'Mostrar senha');
+});
+
+// Toggle senha do admin (primeiro acesso)
+document.getElementById('toggleSenhaAdmin')?.addEventListener('click', function () {
+    const input = document.getElementById('senhaAdmin');
+    const eyeOpen = this.querySelector('.eye-open');
+    const eyeClosed = this.querySelector('.eye-closed');
+    const mostrar = input.type === 'password';
+    input.type = mostrar ? 'text' : 'password';
+    eyeOpen.style.display = mostrar ? 'none' : '';
+    eyeClosed.style.display = mostrar ? '' : 'none';
+});
+
+// Medidor de força de senha
+document.getElementById('senhaAdmin')?.addEventListener('input', function () {
+    const { score, label, color } = passwordStrength(this.value);
+    const bar = document.getElementById('strengthBar');
+    const lbl = document.getElementById('strengthLabel');
+    if (bar) {
+        bar.style.width = (score * 20) + '%';
+        bar.style.background = color;
+    }
+    if (lbl) {
+        lbl.textContent = this.value ? label : '';
+        lbl.style.color = color;
+    }
 });
 
 function showToast(message, type = 'error') {

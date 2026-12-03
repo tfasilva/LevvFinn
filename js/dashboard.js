@@ -2,6 +2,7 @@
 // Lógica do dashboard e comunicação com Firebase
 
 import { auth, db } from './auth.js';
+import { formatCurrency } from './utils.js';
 
 // Elementos do DOM - serão definidos quando o DOM carregar
 let periodSelect = null;
@@ -50,8 +51,47 @@ async function loadDashboardData() {
  * @param {string} period 
  */
 async function loadKPIs(period) {
-    // Placeholder
-    console.log('Carregando KPIs para período:', period);
+    const grid = document.querySelector('.kpi-grid');
+    if (!grid) return;
+
+    try {
+        const uid = localStorage.getItem('userUid');
+        const snapshot = await db.collection('lancamentos').where('uid', '==', uid).get();
+
+        let recebimentos = 0, pagamentos = 0, recebido = 0, pago = 0;
+        snapshot.forEach(doc => {
+            const d = doc.data();
+            const v = Number(d.valor) || 0;
+            if (d.tipo === 'receita' || d.tipo === 'receber') {
+                recebimentos += v;
+                if (d.situacao === 'Recebido' || d.situacao === 'Pago') recebido += v;
+            } else {
+                pagamentos += v;
+                if (d.situacao === 'Pago' || d.situacao === 'Baixado') pago += v;
+            }
+        });
+
+        const saldo = recebido - pago;
+        const fluxo = recebimentos - pagamentos;
+
+        const cards = [
+            { label: 'Recebimentos', value: recebimentos, color: 'var(--secondary-color)' },
+            { label: 'Pagamentos', value: pagamentos, color: 'var(--error-color)' },
+            { label: 'Posição Bancária', value: saldo, color: 'var(--primary-color)' },
+            { label: 'Receitas Previstas', value: recebimentos, color: 'var(--info-color)' },
+            { label: 'Fluxo de Caixa', value: fluxo, color: fluxo >= 0 ? 'var(--secondary-color)' : 'var(--error-color)' }
+        ];
+
+        grid.innerHTML = cards.map(c => `
+            <div class="kpi-card">
+                <div class="kpi-header"><span>${c.label}</span></div>
+                <div class="kpi-setup" style="color:${c.color};">${formatCurrency(c.value)}</div>
+            </div>
+        `).join('');
+    } catch (error) {
+        console.error('Erro ao carregar KPIs:', error);
+        grid.innerHTML = '<p style="color:var(--text-medium);">Não foi possível carregar os indicadores.</p>';
+    }
 }
 
 /**

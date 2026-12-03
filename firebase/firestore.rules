@@ -47,32 +47,41 @@ service cloud.firestore {
       allow write: if isRoot();
     }
 
-    // ===== Financeiro: contas a pagar =====
-    match /contas-pagar/{doc} {
+    // ===== Financeiro: lançamentos (pagar/receber/fluxo/cartão) =====
+    match /lancamentos/{doc} {
       allow read: if isStaff();
       allow create, update: if isStaff();
       allow delete: if isRoot() || isAdmin();
     }
 
-    // ===== Financeiro: contas a receber =====
-    match /contas-receber/{doc} {
-      allow read: if isStaff();
-      allow create, update: if isStaff();
-      allow delete: if isRoot() || isAdmin();
-    }
-
-    // ===== Financeiro: movimentos / fluxo de caixa =====
-    match /movimentos/{doc} {
-      allow read: if isStaff();
-      allow create, update: if isStaff();
-      allow delete: if isRoot() || isAdmin();
-    }
-
-    // ===== Documentos =====
+    // ===== Documentos (arquivo digital) =====
     match /documentos/{doc} {
       allow read: if isStaff();
       allow create, update: if isStaff();
       allow delete: if isRoot() || isAdmin();
+    }
+
+    // ===== Gestão: cadastros base =====
+    match /fornecedores/{doc} { allow read, write: if isStaff(); }
+    match /clientes/{doc} { allow read, write: if isStaff(); }
+    match /centros-custo/{doc} { allow read, write: if isStaff(); }
+    match /plano-contas/{doc} { allow read, write: if isStaff(); }
+    match /correntistas/{doc} { allow read, write: if isStaff(); }
+    match /tipos-documento/{doc} { allow read, write: if isStaff(); }
+    match /agrupamentos/{doc} { allow read, write: if isStaff(); }
+
+    // ===== Contas (corrente, poupança, investimentos) =====
+    match /contas/{doc} {
+      allow read: if isStaff();
+      allow create, update: if isStaff();
+      allow delete: if isRoot() || isAdmin();
+    }
+
+    // ===== Auditoria (relatório de alterações / LGPD) =====
+    match /auditoria/{doc} {
+      allow read: if isRoot() || isAdmin();
+      allow create: if isStaff();
+      allow update, delete: if isRoot();
     }
 
     // ===== Bloqueio padrão =====

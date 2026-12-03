@@ -5,8 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LevvFinn - Relatórios</title>
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/ui.css">
+    <link rel="stylesheet" href="css/dashboard.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+    <link rel="manifest" href="assets/manifest.webmanifest">
+    <meta name="theme-color" content="#2f4f6f">
+    <link rel="apple-touch-icon" href="assets/favicon.png">
 </head>
 <body>
     <div class="app-container">
@@ -22,7 +28,7 @@
                     <li><a href="fluxo-caixa.html" class="nav-item"><span>Fluxo de Caixa</span></a></li>
                     <li><a href="relatorios.html" class="nav-item active"><span>Relatórios</span></a></li>
                     <li><a href="documentos.html" class="nav-item"><span>Documentos</span></a></li>
-                    <li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
+                    <li><a href="gestao.html" class="nav-item"><span>Gestão</span></a></li><li><a href="contas.html" class="nav-item"><span>Contas</span></a></li><li><a href="usuarios.html" class="nav-item"><span>Usuários</span></a></li><li><a href="root.html" class="nav-item"><span>Painel Root</span></a></li><li><a href="auditoria.html" class="nav-item"><span>Auditoria</span></a></li><li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
                 </ul>
             </nav>
         </aside>
@@ -47,8 +53,8 @@
                         <option value="posicao-bancaria">Posição Bancária</option>
                         <option value="dre">DRE (Demonstração de Resultados)</option>
                         <option value="movimentacao-bancaria">Movimentação Bancária</option>
-                        <option listagem-cliente">Listagem de Clientes</option>
-                        <option listagem-fornecedor">Listagem de Fornecedores</option>
+                        <option value="listagem-cliente">Listagem de Clientes</option>
+                        <option value="listagem-fornecedor">Listagem de Fornecedores</option>
                     </select>
                 </div>
                 <div class="filter-group">
@@ -88,5 +94,6 @@
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
     <script type="module" src="js/relatorios.js"></script>
+    <script src="js/ui.js"></script>
 </body>
 </html>

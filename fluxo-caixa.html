@@ -5,24 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LevvFinn - Fluxo de Caixa</title>
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/ui.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link rel="stylesheet" href="css/contas-pagar.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+    <link rel="manifest" href="assets/manifest.webmanifest">
+    <meta name="theme-color" content="#2f4f6f">
+    <link rel="apple-touch-icon" href="assets/favicon.png">
 </head>
 <body>
     <div class="app-container">
         <aside class="sidebar">
-            <div class="sidebar-logo">
-                <h2>LevvFinn</h2>
-            </div>
+            <div class="sidebar-logo"><img src="assets/Logo_LevFin.png" alt="LevvFinn" style="max-width:120px;height:auto;border-radius:8px;"></div>
             <nav class="sidebar-nav">
                 <ul>
-                    <li><a href="dashboard.html" class="nav-item active"><span>Dashboard</span></a></li>
+                    <li><a href="dashboard.html" class="nav-item"><span>Dashboard</span></a></li>
                     <li><a href="contas-pagar.html" class="nav-item"><span>Contas a Pagar</span></a></li>
                     <li><a href="contas-receber.html" class="nav-item"><span>Contas a Receber</span></a></li>
                     <li><a href="fluxo-caixa.html" class="nav-item active"><span>Fluxo de Caixa</span></a></li>
                     <li><a href="relatorios.html" class="nav-item"><span>Relatórios</span></a></li>
                     <li><a href="documentos.html" class="nav-item"><span>Documentos</span></a></li>
-                    <li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
+                    <li><a href="gestao.html" class="nav-item"><span>Gestão</span></a></li><li><a href="contas.html" class="nav-item"><span>Contas</span></a></li><li><a href="usuarios.html" class="nav-item"><span>Usuários</span></a></li><li><a href="root.html" class="nav-item"><span>Painel Root</span></a></li><li><a href="auditoria.html" class="nav-item"><span>Auditoria</span></a></li><li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
                 </ul>
             </nav>
         </aside>
@@ -30,20 +35,110 @@
             <header class="header">
                 <div class="header-left">
                     <h1>Fluxo de Caixa</h1>
+                    <p>Manutenção de entradas e saídas</p>
                 </div>
                 <div class="header-right">
-                    <span class="user-info">Admin</span>
+                    <button class="btn-primary" id="btnNovo" style="width:auto;padding:10px 18px;">+ Nova Movimentação</button>
                 </div>
             </header>
+
+            <section class="kpi-cards" style="margin-bottom:24px;">
+                <div class="kpi-grid">
+                    <div class="kpi-card"><div class="kpi-header"><span>Entradas</span></div><div class="kpi-setup" id="totalEntradas" style="color:var(--secondary-color);">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-header"><span>Saídas</span></div><div class="kpi-setup" id="totalSaidas" style="color:var(--error-color);">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-header"><span>Saldo</span></div><div class="kpi-setup" id="saldoTotal" style="color:var(--primary-color);">R$ 0,00</div></div>
+                </div>
+            </section>
+
             <section class="content-section">
-                <h2>Controle de Fluxo de Caixa</h2>
-                <p>Entradas e saídas financeiras</p>
+                <div class="toolbar">
+                    <select id="flowTypeFilter" class="period-selector">
+                        <option value="all">Todos os tipos</option>
+                        <option value="entrada">Entradas</option>
+                        <option value="saida">Saídas</option>
+                    </select>
+                    <input type="date" id="flowPeriodFilter" class="period-selector" title="Filtrar por data">
+                </div>
+
+                <div class="table-wrapper">
+                    <table class="data-table" id="caixaTable" style="min-width:900px;">
+                        <thead>
+                            <tr>
+                                <th>Data</th>
+                                <th>Tipo</th>
+                                <th>Categoria</th>
+                                <th>Descrição</th>
+                                <th>Valor</th>
+                                <th>Forma Pagamento</th>
+                                <th>Correntista</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="caixaTableBody">
+                            <tr><td colspan="8" style="text-align:center;padding:20px;color:var(--text-medium);">Carregando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </section>
         </main>
     </div>
+
+    <div id="modalLancamento" class="modal" style="display:none;">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 id="modalTitle">Nova Movimentação</h2>
+                <button class="modal-close" id="modalClose">×</button>
+            </div>
+            <form id="caixaForm">
+                <input type="hidden" id="docId">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="tipo">Tipo *</label>
+                        <select id="tipo" required><option value="entrada">Entrada</option><option value="saida">Saída</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="dtLancamento">Data *</label>
+                        <input type="date" id="dtLancamento" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="valor">Valor (R$) *</label>
+                        <input type="number" id="valor" step="0.01" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="categoria">Categoria</label>
+                        <input type="text" id="categoria" placeholder="Ex: Vendas, Salários">
+                    </div>
+                    <div class="form-group">
+                        <label for="descricao">Descrição *</label>
+                        <input type="text" id="descricao" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="formaPagamento">Forma de Pagamento</label>
+                        <select id="formaPagamento">
+                            <option value="dinheiro">Dinheiro</option>
+                            <option value="pix">Pix</option>
+                            <option value="cartao">Cartão</option>
+                            <option value="boleto">Boleto</option>
+                            <option value="transferencia">Transferência</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="correntista">Correntista</label>
+                        <input type="text" id="correntista">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" id="btnCancelar">Cancelar</button>
+                    <button type="submit" class="btn-primary">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
     <script type="module" src="js/fluxo-caixa.js"></script>
+    <script src="js/ui.js"></script>
 </body>
 </html>

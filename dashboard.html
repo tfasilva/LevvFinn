@@ -5,15 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LevvFinn - Dashboard Executivo</title>
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/ui.css">
     <link rel="stylesheet" href="css/dashboard.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+    <link rel="manifest" href="assets/manifest.webmanifest">
+    <meta name="theme-color" content="#2f4f6f">
+    <link rel="apple-touch-icon" href="assets/favicon.png">
 </head>
 <body>
     <div class="app-container">
         <aside class="sidebar">
-            <div class="sidebar-logo">
-                <h2>LevvFinn</h2>
-            </div>
+            <div class="sidebar-logo"><img src="assets/Logo_LevFin.png" alt="LevvFinn" style="max-width:120px;height:auto;border-radius:8px;"></div>
             <nav class="sidebar-nav">
                 <ul>
                     <li><a href="dashboard.html" class="nav-item active"><span>Dashboard</span></a></li>
@@ -22,7 +26,7 @@
                     <li><a href="fluxo-caixa.html" class="nav-item"><span>Fluxo de Caixa</span></a></li>
                     <li><a href="relatorios.html" class="nav-item"><span>Relatórios</span></a></li>
                     <li><a href="documentos.html" class="nav-item"><span>Documentos</span></a></li>
-                    <li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
+                    <li><a href="gestao.html" class="nav-item"><span>Gestão</span></a></li><li><a href="contas.html" class="nav-item"><span>Contas</span></a></li><li><a href="usuarios.html" class="nav-item"><span>Usuários</span></a></li><li><a href="root.html" class="nav-item"><span>Painel Root</span></a></li><li><a href="auditoria.html" class="nav-item"><span>Auditoria</span></a></li><li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
                 </ul>
             </nav>
         </aside>
@@ -78,5 +82,6 @@
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
     <script type="module" src="js/dashboard.js"></script>
+    <script src="js/ui.js"></script>
 </body>
 </html>

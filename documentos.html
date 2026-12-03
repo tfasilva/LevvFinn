@@ -5,24 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LevvFinn - Gestão de Documentos</title>
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/ui.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link rel="stylesheet" href="css/contas-pagar.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+    <link rel="manifest" href="assets/manifest.webmanifest">
+    <meta name="theme-color" content="#2f4f6f">
+    <link rel="apple-touch-icon" href="assets/favicon.png">
 </head>
 <body>
     <div class="app-container">
         <aside class="sidebar">
-            <div class="sidebar-logo">
-                <h2>LevvFinn</h2>
-            </div>
+            <div class="sidebar-logo"><img src="assets/Logo_LevFin.png" alt="LevvFinn" style="max-width:120px;height:auto;border-radius:8px;"></div>
             <nav class="sidebar-nav">
                 <ul>
-                    <li><a href="dashboard.html" class="nav-item active"><span>Dashboard</span></a></li>
+                    <li><a href="dashboard.html" class="nav-item"><span>Dashboard</span></a></li>
                     <li><a href="contas-pagar.html" class="nav-item"><span>Contas a Pagar</span></a></li>
                     <li><a href="contas-receber.html" class="nav-item"><span>Contas a Receber</span></a></li>
                     <li><a href="fluxo-caixa.html" class="nav-item"><span>Fluxo de Caixa</span></a></li>
                     <li><a href="relatorios.html" class="nav-item"><span>Relatórios</span></a></li>
                     <li><a href="documentos.html" class="nav-item active"><span>Documentos</span></a></li>
-                    <li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
+                    <li><a href="gestao.html" class="nav-item"><span>Gestão</span></a></li><li><a href="contas.html" class="nav-item"><span>Contas</span></a></li><li><a href="usuarios.html" class="nav-item"><span>Usuários</span></a></li><li><a href="root.html" class="nav-item"><span>Painel Root</span></a></li><li><a href="auditoria.html" class="nav-item"><span>Auditoria</span></a></li><li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
                 </ul>
             </nav>
         </aside>
@@ -30,75 +35,57 @@
             <header class="header">
                 <div class="header-left">
                     <h1>Gestão de Documentos</h1>
-                </div>
-                <div class="header-right">
-                    <span class="user-info">Admin</span>
+                    <p>Arquivo digital, tipos e vinculação a parcelas</p>
                 </div>
             </header>
-            
-            <section class="documents-section">
-                <h2>Arquivo Digital de Documentos</h2>
-                
+
+            <section class="content-section">
                 <div class="doc-upload">
                     <h3>Upload de Documentos</h3>
-                    <div class="attach-field" style="border-color: var(--primary-color);">
+                    <div class="attach-field" id="dropZone">
                         <div class="attach-label">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary-color)" stroke-width="2">
-                                <polyline points="20 6 9 17 4 12"/>
-                            </svg>
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary-color)" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
                             <span>Arraste aqui ou clique para selecionar</span>
                         </div>
                         <p class="attach-hint">Formatos: PDF, JPG, PNG, DOCX (máx 10MB)</p>
-                        <input type="file" accept=".pdf,.jpg,.png,.docx">
+                        <input type="file" id="fileInput" accept=".pdf,.jpg,.png,.docx" hidden>
                     </div>
-                    
-                    <div class="upload-zones">
-                        <div class="zone">
-                            <input type="file" hidden>
-                            <div class="zone-icon">
-                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <rect x="3" y="3" width="7" height="7"/>
-                                    <rect x="14" y="3" width="7" height="7"/>
-                                    <rect x="3" y="14" width="7" height="7"/>
-                                    <rect x="14" y="14" width="7" height="7"/>
-                                </svg>
-                            </div>
-                            <div class="zone-text">Clique para selecionar</div>
-                            <div class="zone-file">Arraste arquivos aqui</div>
-                        </div>
-                        <div class="zone">
-                            <input type="file" hidden>
-                            <div class="zone-icon">
-                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <polyline points="20 6 9 17 4 12"/>
-                                </svg>
-                            </div>
-                            <div class="zone-text">Outros arquivos</div>
-                            <div class="zone-file">Arraste arquivos aqui</div>
-                        </div>
+
+                    <div class="form-group" style="margin-top:16px;">
+                        <label for="tipoDoc">Tipo de Documento</label>
+                        <select id="tipoDoc">
+                            <option>Fatura</option><option>Recibo</option><option>Contrato</option>
+                            <option>Nota Fiscal</option><option>Boleto</option><option>Outros</option>
+                        </select>
                     </div>
+                    <div class="form-group">
+                        <label for="parcelaVinculo">Vincular à Parcela (opcional)</label>
+                        <input type="text" id="parcelaVinculo" placeholder="Ex: 1/10">
+                    </div>
+                    <div class="form-group">
+                        <label for="pixInput">Pix copia e cola (opcional)</label>
+                        <textarea id="pixInput" rows="2" style="width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-family:'Inter',sans-serif;font-size:14px;" placeholder="Cole o código Pix ou o conteúdo da fatura"></textarea>
+                        <button type="button" class="btn-secondary" id="btnAnalisarPix" style="margin-top:8px;">Analisar Pix</button>
+                    </div>
+
+                    <div id="barcodeResult"></div>
                 </div>
-                
-                <h3>Tipos de Documentos</h3>
-                <div class="document-types">
-                    <div class="type-tag">Fatura</div>
-                    <div class="type-tag">Recibo</div>
-                    <div class="type-tag">Contrato</div>
-                    <div class="type-tag">Nota Fiscal</div>
-                    <div class="type-label">Outros</div>
-                </div>
-                
-                <h3>Documentos Vinculados a Parcelas</h3>
-                <div class="linked-documents">
-                    <!-- Documentos serão listados aqui -->
-                    <p style="color: var(--text-medium); padding: 20px;">Nenhum documento vinculado</p>
+
+                <h3 style="margin-top:24px;">Tipos de Documentos</h3>
+                <div class="document-types" id="documentTypes"></div>
+
+                <h3 style="margin-top:24px;">Documentos Vinculados a Parcelas</h3>
+                <div class="linked-documents" id="linkedDocuments">
+                    <p style="color:var(--text-medium);padding:20px;">Nenhum documento vinculado</p>
                 </div>
             </section>
         </main>
     </div>
+
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
     <script type="module" src="js/documentos.js"></script>
+    <script src="js/ui.js"></script>
 </body>
 </html>
