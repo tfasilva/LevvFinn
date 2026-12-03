@@ -632,4 +632,35 @@ button:disabled {
   .content-section {
     padding: 16px;
   }
+}/* ===== Novo conceito: corporativo moderno (slate + emerald) ===== */
+:root {
+  --bg-app: #eef2f7;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f4f7fb;
+  --bg-hover: #edf2f8;
+  --text-primary: #0b1220;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --primary: #0f172a;
+  --accent: #059669;
+  --accent-hover: #047857;
+  --accent-soft: rgba(5, 150, 105, 0.12);
+  --border: #dbe3ee;
+  --border-strong: #c3cedd;
+  --shadow-sm: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --shadow-md: 0 20px 45px rgba(15, 23, 42, 0.16);
 }
+
+.app-container { animation: fadeIn 0.35s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.kpi-card, .table-wrapper, .toolbar, .modal-box {
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.kpi-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+
+.sidebar { background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%); }
+.nav-item { transition: all 0.2s ease; }
+.nav-item:hover { transform: translateX(4px); }
