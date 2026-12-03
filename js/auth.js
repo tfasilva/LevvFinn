@@ -1,11 +1,4 @@
-// LevvFinn - Autenticação Firebase
-// O Firebase SDK é importado via módulos ES
-// Este módulo usa auth e db importados
-
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.6.0/firebase-app.js';
-import { getAuth } from 'https://www.gstatic.com/firebasejs/9.6.0/firebase-auth.js';
-import { getFirestore } from 'https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore.js';
-
+// LevvFinn - Autenticação Firebase (compat)
 const firebaseConfig = {
     apiKey: "AIzaSyCl9W5kt1t3avtpGwgCswpv2WahLF_MoZo",
     authDomain: "levfin-gf.firebaseapp.com",
@@ -16,9 +9,9 @@ const firebaseConfig = {
     measurementId: "G-4ZH2SZSJPN"
 };
 
-const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = (typeof firebase !== 'undefined' && firebase.firestore) ? firebase.firestore() : getFirestore(app);
+const app = firebase.initializeApp(firebaseConfig);
+export const auth = firebase.auth();
+export const db = firebase.firestore();
 
 import { passwordStrength, validateEmail } from './utils.js';
 
