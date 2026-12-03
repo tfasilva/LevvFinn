@@ -33,34 +33,39 @@
     }
 
     function injectProfile() {
-        if (document.querySelector('.profile-chip')) return;
-        const email = localStorage.getItem('userEmail') || '';
-        if (!email) return;
-        const name = email.split('@')[0].replace(/[._-]/g, ' ');
-        const initial = (name[0] || '?').toUpperCase();
-        const chip = document.createElement('div');
-        chip.className = 'profile-chip';
-        chip.innerHTML = '<span class="profile-avatar">' + initial + '</span>' +
-            '<span class="profile-meta"><strong class="profile-name"></strong><small class="profile-role"></small></span>';
-        chip.querySelector('.profile-name').textContent = name;
-        chip.querySelector('.profile-role').textContent = 'carregando...';
+        if (document.querySelector('.sidebar-profile')) return;
+        var sidebar = document.querySelector('.sidebar');
+        if (!sidebar) return;
+        var email = localStorage.getItem('userEmail') || '';
+        var name = email ? email.split('@')[0].replace(/[._-]/g, ' ') : 'Usuário';
+        var initial = (name[0] || '?').toUpperCase();
+        var box = document.createElement('div');
+        box.className = 'sidebar-profile';
+        box.innerHTML = '<span class="sidebar-profile-avatar">' + initial + '</span>' +
+            '<span class="sidebar-profile-meta"><strong class="sidebar-profile-name"></strong>' +
+            '<small class="sidebar-profile-role">carregando...</small></span>';
+        box.querySelector('.sidebar-profile-name').textContent = name;
 
-        const target = document.querySelector('.header-right') || document.querySelector('.header');
-        if (target) target.appendChild(chip);
+        var logo = sidebar.querySelector('.sidebar-logo');
+        if (logo) sidebar.insertBefore(box, logo.nextSibling);
+        else sidebar.insertBefore(box, sidebar.firstChild);
 
-        // busca o papel no Firestore
         try {
-            const uid = localStorage.getItem('userUid');
+            var uid = localStorage.getItem('userUid');
             if (uid && firebase && firebase.firestore) {
                 firebase.firestore().collection('usuarios').doc(uid).get().then(function (s) {
-                    const role = s.data() && s.data().role;
-                    const labels = { root: 'Root', admin: 'Administrador', funcionario: 'Funcionário' };
-                    chip.querySelector('.profile-role').textContent = labels[role] || 'Usuário';
+                    var role = s.data() && s.data().role;
+                    var labels = { root: 'Root', admin: 'Administrador', funcionario: 'Funcionário' };
+                    box.querySelector('.sidebar-profile-role').textContent = labels[role] || 'Usuário';
                 }).catch(function () {
-                    chip.querySelector('.profile-role').textContent = 'Usuário';
+                    box.querySelector('.sidebar-profile-role').textContent = 'Usuário';
                 });
+            } else {
+                box.querySelector('.sidebar-profile-role').textContent = 'Usuário';
             }
-        } catch (_) {}
+        } catch (_) {
+            box.querySelector('.sidebar-profile-role').textContent = 'Usuário';
+        }
     }
 
     function markActiveNav() {

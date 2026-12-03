@@ -375,7 +375,7 @@ body.dark .sidebar-logo::after { color: #8ab6d6; }
 }
 .open > .nav-item.has-submenu .chev { transform: rotate(45deg); opacity: 0.9; }
 
-.submenu {
+.sidebar-nav ul.submenu {
     list-style: none;
     margin: 2px 12px 10px 36px;
     padding: 2px 0 2px 12px;
@@ -385,7 +385,7 @@ body.dark .sidebar-logo::after { color: #8ab6d6; }
     gap: 2px;
     overflow: hidden;
 }
-.open > .submenu { display: flex; animation: submenuIn 0.25s ease; }
+.sidebar-nav li.open > ul.submenu { display: flex; animation: submenuIn 0.25s ease; }
 @keyframes submenuIn {
     from { opacity: 0; transform: translateY(-6px); }
     to { opacity: 1; transform: translateY(0); }
@@ -430,3 +430,74 @@ body.dark .sidebar-logo::after { color: #8ab6d6; }
 .main-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 
 .sidebar-nav { flex: 1 1 auto; }
+
+/* ===== Perfil do usuário (abaixo da logo) ===== */
+.sidebar-profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 10px 12px 4px;
+    padding: 10px 12px;
+    background: var(--bg-white);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px -2px rgba(27, 42, 58, 0.1);
+}
+.sidebar-profile-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary-color), var(--info-color));
+    color: #fff;
+    font-weight: 700;
+    font-size: 15px;
+    text-transform: uppercase;
+}
+.sidebar-profile-meta { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.sidebar-profile-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-dark);
+    text-transform: capitalize;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.sidebar-profile-role { font-size: 11px; color: var(--text-medium); }
+body.sidebar-collapsed .sidebar-profile { justify-content: center; padding: 8px; margin: 8px 8px 4px; }
+body.sidebar-collapsed .sidebar-profile-meta { display: none; }
+
+/* ===== Cor da página (fundo suave) ===== */
+body {
+    background:
+        radial-gradient(circle at 12% 8%, rgba(72, 120, 144, 0.10), transparent 42%),
+        radial-gradient(circle at 88% 92%, rgba(47, 79, 111, 0.10), transparent 46%),
+        var(--bg-light);
+    background-attachment: fixed;
+}
+body.dark {
+    background:
+        radial-gradient(circle at 12% 8%, rgba(72, 120, 144, 0.18), transparent 42%),
+        radial-gradient(circle at 88% 92%, rgba(47, 79, 111, 0.22), transparent 46%),
+        var(--bg-light);
+    background-attachment: fixed;
+}
+
+/* ===== Cards com efeito glass (esfumaçado) ===== */
+.kpi-card, .chart-card, .table-wrapper, .toolbar, .profile-chip, .sidebar-profile {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.72)) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow: 0 10px 30px -10px rgba(27, 42, 58, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+body.dark .kpi-card, body.dark .chart-card, body.dark .table-wrapper, body.dark .toolbar,
+body.dark .profile-chip, body.dark .sidebar-profile {
+    background: linear-gradient(160deg, rgba(26, 35, 50, 0.92), rgba(26, 35, 50, 0.72)) !important;
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
