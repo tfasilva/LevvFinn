@@ -15,15 +15,19 @@
 
     function injectMenuToggle() {
         if (document.querySelector('.menu-toggle')) return;
-        const btn = document.createElement('button');
+        var sidebar = document.querySelector('.sidebar');
+        if (!sidebar) return;
+        var btn = document.createElement('button');
         btn.className = 'menu-toggle';
         btn.setAttribute('aria-label', 'Recolher ou expandir menu');
         btn.setAttribute('aria-expanded', 'true');
-        btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>';
-        document.body.insertBefore(btn, document.body.firstChild);
+        btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg><span class="menu-toggle-label">Menu</span>';
+        var nav = sidebar.querySelector('.sidebar-nav');
+        if (nav) sidebar.insertBefore(btn, nav);
+        else sidebar.insertBefore(btn, sidebar.firstChild);
 
         btn.addEventListener('click', function () {
-            const collapsed = document.body.classList.toggle('sidebar-collapsed');
+            var collapsed = document.body.classList.toggle('sidebar-collapsed');
             this.setAttribute('aria-expanded', String(!collapsed));
         });
     }
