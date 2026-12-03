@@ -1,202 +1,164 @@
-// LevvFinn - Fluxo de Caixa (entradas e saídas, manutenção)
-import { auth, db } from './auth.js';
+// LevvFinn - Fluxo de Caixa v2 Unificado
+import { auth, db, isRootUser } from './auth.js';
+import { fetchCollectionScoped, isReceitaTipo } from './firestore-helper.js';
 import { formatCurrency, formatDate, toISODate, escapeHtml } from './utils.js';
 
-let cacheMovimentos = [];
+let cacheFluxo = [];
+let cacheContasFluxo = [];
 
 document.addEventListener('DOMContentLoaded', () => {
-    const userUid = localStorage.getItem('userUid');
-    if (!userUid) { window.location.href = 'index.html'; return; }
-
-    initEventListeners();
-    loadMovements();
-    handleAcao();
+  if (!localStorage.getItem('userUid')) {
+    window.location.href = 'index.html';
+    return;
+  }
+  initFluxoListeners();
+  carregarFluxoCaixa();
 });
 
-function handleAcao() {
-    const acao = new URLSearchParams(location.search).get('acao');
-    if (!acao) return;
-    const flash = (id) => { const el = document.getElementById(id); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); } };
-    if (acao === 'novo') abrirModal();
-    else if (acao === 'entradas') flash('flowTypeFilter');
-    else if (acao === 'saidas') flash('flowTypeFilter');
+function initFluxoListeners() {
+  const hoje = new Date();
+  const inicioMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+  const fimMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
+
+  const dtIni = document.getElementById('fluxoDataInicio');
+  const dtFim = document.getElementById('fluxoDataFim');
+  if (dtIni && !dtIni.value) dtIni.value = toISODate(inicioMes);
+  if (dtFim && !dtFim.value) dtFim.value = toISODate(fimMes);
+
+  ['fluxoDataInicio', 'fluxoDataFim', 'fluxoContaFilter', 'fluxoTipoFilter', 'fluxoSearchFilter'].forEach(id => {
+    document.getElementById(id)?.addEventListener('change', renderFluxoCaixa);
+    document.getElementById(id)?.addEventListener('input', renderFluxoCaixa);
+  });
+
+  document.getElementById('btnExportarFluxoCSV')?.addEventListener('click', exportarFluxoCSV);
 }
 
-function initEventListeners() {
-    document.getElementById('btnNovo')?.addEventListener('click', () => abrirModal());
-    document.getElementById('modalClose')?.addEventListener('click', fecharModal);
-    document.getElementById('btnCancelar')?.addEventListener('click', fecharModal);
-    document.getElementById('caixaForm')?.addEventListener('submit', salvarMovimento);
+async function carregarFluxoCaixa() {
+  try {
+    const [lancs, contas] = await Promise.all([
+      fetchCollectionScoped('lancamentos', {
+        sortFn: (a, b) => new Date(a.dtVencimento || a.dtLancamento || a.criadoEm || 0) - new Date(b.dtVencimento || b.dtLancamento || b.criadoEm || 0)
+      }),
+      fetchCollectionScoped('contas')
+    ]);
 
-    document.getElementById('flowTypeFilter')?.addEventListener('change', renderTabela);
-    document.getElementById('flowPeriodFilter')?.addEventListener('change', renderTabela);
-    document.getElementById('resumoPeriodo')?.addEventListener('change', renderResumo);
-}
+    cacheFluxo = lancs;
+    cacheContasFluxo = contas;
 
-async function loadMovements() {
-    const tbody = document.getElementById('caixaTableBody');
-    if (!tbody) return;
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--text-medium);">Carregando...</td></tr>';
-
-    try {
-        const snapshot = await db.collection('lancamentos')
-            .where('uid', '==', localStorage.getItem('userUid'))
-            .where('tipo', 'in', ['entrada', 'saida'])
-            .orderBy('dtLancamento', 'desc')
-            .get();
-
-        cacheMovimentos = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderTabela();
-        renderResumo();
-    } catch (error) {
-        console.error('Erro:', error);
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--error-color);">Erro ao carregar</td></tr>';
-    }
-}
-
-function renderTabela() {
-    const tbody = document.getElementById('caixaTableBody');
-    if (!tbody) return;
-
-    const tipo = document.getElementById('flowTypeFilter')?.value || 'all';
-    const periodo = document.getElementById('flowPeriodFilter')?.value || '';
-
-    let lista = cacheMovimentos.slice();
-    if (tipo !== 'all') lista = lista.filter(m => (m.tipo || 'entrada') === tipo);
-    if (periodo) lista = lista.filter(m => (m.dtLancamento || '').slice(0, 10) === periodo);
-
-    // Resumo
-    let entradas = 0, saidas = 0;
-    lista.forEach(m => {
-        const v = Number(m.valor) || 0;
-        if (m.tipo === 'entrada') entradas += v; else saidas += v;
-    });
-    const elEnt = document.getElementById('totalEntradas');
-    const elSai = document.getElementById('totalSaidas');
-    const elSaldo = document.getElementById('saldoTotal');
-    if (elEnt) elEnt.textContent = formatCurrency(entradas);
-    if (elSai) elSai.textContent = formatCurrency(saidas);
-    if (elSaldo) {
-        const saldo = entradas - saidas;
-        elSaldo.textContent = formatCurrency(saldo);
-        elSaldo.style.color = saldo >= 0 ? 'var(--secondary-color)' : 'var(--error-color)';
+    const selConta = document.getElementById('fluxoContaFilter');
+    if (selConta) {
+      const atual = selConta.value;
+      const nomes = Array.from(new Set(contas.map(c => c.nome).filter(Boolean))).sort();
+      selConta.innerHTML = '<option value="all">Todas as contas</option>' +
+        nomes.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+      if (atual && nomes.includes(atual)) selConta.value = atual;
     }
 
-    if (!lista.length) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum lançamento encontrado</td></tr>';
-        return;
+    renderFluxoCaixa();
+  } catch (err) {
+    console.error('Erro ao carregar fluxo de caixa:', err);
+  }
+}
+
+function getFiltradosFluxo() {
+  const ini = document.getElementById('fluxoDataInicio')?.value || '';
+  const fim = document.getElementById('fluxoDataFim')?.value || '';
+  const conta = document.getElementById('fluxoContaFilter')?.value || 'all';
+  const tipo = document.getElementById('fluxoTipoFilter')?.value || 'all';
+  const q = (document.getElementById('fluxoSearchFilter')?.value || '').trim().toLowerCase();
+
+  return cacheFluxo.filter(l => {
+    const dt = (l.dtVencimento || l.dtLancamento || l.criadoEm || '').slice(0, 10);
+    if (ini && dt && dt < ini) return false;
+    if (fim && dt && dt > fim) return false;
+    if (conta !== 'all' && l.conta !== conta) return false;
+
+    const ehReceita = isReceitaTipo(l.tipo);
+    if (tipo === 'receita' && !ehReceita) return false;
+    if (tipo === 'despesa' && ehReceita) return false;
+
+    if (q) {
+      const hay = [l.detalhes, l.descricao, l.fornecedor, l.cliente, l.conta, l.planoConta, l.centroCusto]
+        .map(x => String(x || '').toLowerCase()).join(' ');
+      if (!hay.includes(q)) return false;
     }
-
-    tbody.innerHTML = lista.map(m => {
-        const t = m.tipo || 'entrada';
-        const cls = t === 'entrada' ? 'status-pago' : 'status-vencido';
-        const esc = escapeHtml;
-        return `<tr>
-            <td>${formatDate(m.dtLancamento)}</td>
-            <td><span class="status-badge ${cls}">${t === 'entrada' ? 'Entrada' : 'Saída'}</span></td>
-            <td>${esc(m.categoria) || '—'}</td>
-            <td>${esc(m.descricao) || '—'}</td>
-            <td>${formatCurrency(m.valor)}</td>
-            <td>${esc(m.formaPagamento) || '—'}</td>
-            <td>${esc(m.correntista) || '—'}</td>
-            <td>
-                <button class="action-btn editar" data-action="edit" data-id="${esc(m.id)}" title="Editar">✎</button>
-                <button class="action-btn excluir" data-action="del" data-id="${esc(m.id)}" title="Excluir">✕</button>
-            </td>
-        </tr>`;
-    }).join('');
-
-    tbody.querySelectorAll('.action-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const id = btn.dataset.id;
-            if (btn.dataset.action === 'edit') abrirModal(id);
-            else excluirUm(id);
-        });
-    });
+    return true;
+  });
 }
 
-function renderResumo() {
-    const el = document.getElementById('resumoContabil');
-    if (!el) return;
-    const dias = parseInt(document.getElementById('resumoPeriodo')?.value || '30');
-    const inicio = new Date(); inicio.setDate(inicio.getDate() - dias);
-    const lista = cacheMovimentos.filter(m => {
-        const dt = m.dtLancamento || m.criadoEm;
-        return dt && new Date(dt) >= inicio;
-    });
-    let entradas = 0, saidas = 0;
-    const porCat = {};
-    lista.forEach(m => {
-        const v = Number(m.valor) || 0;
-        if (m.tipo === 'entrada') entradas += v; else saidas += v;
-        const c = m.categoria || 'Outros';
-        porCat[c] = (porCat[c] || 0) + v;
-    });
-    const saldo = entradas - saidas;
-    el.innerHTML = `
-        <div class="kpi-card"><div class="kpi-header"><span>Entradas</span></div><div class="kpi-setup" style="color:var(--secondary-color);">${formatCurrency(entradas)}</div></div>
-        <div class="kpi-card"><div class="kpi-header"><span>Saídas</span></div><div class="kpi-setup" style="color:var(--error-color);">${formatCurrency(saidas)}</div></div>
-        <div class="kpi-card"><div class="kpi-header"><span>Saldo</span></div><div class="kpi-setup" style="color:${saldo>=0?'var(--secondary-color)':'var(--error-color)'};">${formatCurrency(saldo)}</div></div>
-    ` + Object.entries(porCat).map(([k, v]) => `<div class="kpi-card"><div class="kpi-header"><span>${escapeHtml(k)}</span></div><div class="kpi-setup">${formatCurrency(v)}</div></div>`).join('');
+function renderFluxoCaixa() {
+  const tbody = document.getElementById('fluxoCaixaBody');
+  const lista = getFiltradosFluxo();
+
+  let entradas = 0;
+  let saidas = 0;
+  lista.forEach(l => {
+    const v = Number(l.valor) || 0;
+    if (isReceitaTipo(l.tipo)) entradas += v;
+    else saidas += v;
+  });
+
+  const saldoInicial = cacheContasFluxo.reduce((s, c) => s + (Number(c.saldoInicial) || 0), 0);
+  const saldoAcumulado = saldoInicial + entradas - saidas;
+
+  setTextFluxo('fluxoEntradasTotal', formatCurrency(entradas));
+  setTextFluxo('fluxoSaidasTotal', formatCurrency(saidas));
+  setTextFluxo('fluxoSaldoPeriodo', formatCurrency(entradas - saidas));
+  setTextFluxo('fluxoSaldoAcumulado', formatCurrency(saldoAcumulado));
+
+  if (!tbody) return;
+  if (!lista.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhuma movimentação no período selecionado.</td></tr>';
+    return;
+  }
+
+  let running = saldoInicial;
+  tbody.innerHTML = lista.map(l => {
+    const ehReceita = isReceitaTipo(l.tipo);
+    const val = Number(l.valor) || 0;
+    running += ehReceita ? val : -val;
+    return `
+      <tr>
+        <td>${formatDate(l.dtVencimento || l.dtLancamento || l.criadoEm)}</td>
+        <td>${ehReceita ? 'Entrada' : 'Saída'}</td>
+        <td>${escapeHtml(l.detalhes || l.descricao || '—')}</td>
+        <td>${escapeHtml(l.conta || '—')}</td>
+        <td style="color:${ehReceita ? 'var(--success-color)' : 'var(--error-color)'};">${ehReceita ? '+' : '-'}${formatCurrency(val)}</td>
+        <td>${escapeHtml(l.situacao || '—')}</td>
+        <td><strong>${formatCurrency(running)}</strong></td>
+      </tr>
+    `;
+  }).join('');
 }
 
-function abrirModal(id) {
-    const form = document.getElementById('caixaForm');
-    form.reset();
-    document.getElementById('docId').value = id || '';
-    document.getElementById('dtLancamento').value = toISODate(new Date());
-
-    if (id) {
-        const m = cacheMovimentos.find(x => x.id === id);
-        if (m) {
-            document.getElementById('modalTitle').textContent = 'Editar Movimentação';
-            Object.keys(m).forEach(k => {
-                const el = document.getElementById(k);
-                if (el && el.type !== 'checkbox') el.value = m[k] ?? '';
-            });
-        }
-    } else {
-        document.getElementById('modalTitle').textContent = 'Nova Movimentação';
-    }
-    document.getElementById('modalLancamento').style.display = 'flex';
+function setTextFluxo(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
 }
 
-function fecharModal() {
-    document.getElementById('modalLancamento').style.display = 'none';
-}
-
-async function salvarMovimento(e) {
-    e.preventDefault();
-    const id = document.getElementById('docId').value;
-    const data = {
-        uid: localStorage.getItem('userUid'),
-        tipo: document.getElementById('tipo').value,
-        dtLancamento: document.getElementById('dtLancamento').value,
-        valor: parseFloat(document.getElementById('valor').value) || 0,
-        categoria: document.getElementById('categoria').value.trim(),
-        descricao: document.getElementById('descricao').value.trim(),
-        formaPagamento: document.getElementById('formaPagamento').value,
-        correntista: document.getElementById('correntista').value.trim(),
-        criadoPor: localStorage.getItem('userEmail') || '—',
-        criadoEm: id ? undefined : new Date().toISOString(),
-        atualizadoEm: new Date().toISOString()
-    };
-
-    try {
-        if (id) await db.collection('lancamentos').doc(id).set(data, { merge: true });
-        else await db.collection('lancamentos').add(data);
-        fecharModal();
-        await loadMovements();
-    } catch (err) {
-        console.error(err);
-        alert('Erro ao salvar: ' + err.message);
-    }
-}
-
-async function excluirUm(id) {
-    if (!confirm('Excluir esta movimentação?')) return;
-    try {
-        await db.collection('lancamentos').doc(id).delete();
-        await loadMovements();
-    } catch (e) { alert('Erro: ' + e.message); }
+function exportarFluxoCSV() {
+  const lista = getFiltradosFluxo();
+  if (!lista.length) {
+    alert('Não há dados no filtro atual para exportar.');
+    return;
+  }
+  const headers = ['Data', 'Movimento', 'Descrição', 'Conta', 'Valor', 'Situação'];
+  const linhas = [headers.join(';')];
+  lista.forEach(l => {
+    const ehReceita = isReceitaTipo(l.tipo);
+    const val = Number(l.valor) || 0;
+    linhas.push([
+      formatDate(l.dtVencimento || l.dtLancamento || l.criadoEm),
+      ehReceita ? 'Entrada' : 'Saída',
+      (l.detalhes || l.descricao || '').replace(/;/g, ','),
+      l.conta || '',
+      String(ehReceita ? val : -val).replace('.', ','),
+      l.situacao || ''
+    ].join(';'));
+  });
+  const blob = new Blob(['\ufeff' + linhas.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `fluxo-caixa-${toISODate(new Date())}.csv`;
+  a.click();
 }

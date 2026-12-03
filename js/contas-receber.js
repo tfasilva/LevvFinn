@@ -1,454 +1,671 @@
-// LevvFinn - Contas a Receber (manutenção, lote, parcelamento, boleto, recibo)
-import { auth, db } from './auth.js';
+// LevvFinn - Contas a Receber v2
+import { auth, db, isRootUser } from './auth.js';
+import { fetchCollectionScoped, isReceitaTipo } from './firestore-helper.js';
 import {
-    SITUACOES_RECEBER, getStatusClass, formatCurrency, formatDate, toISODate,
-    gerarParcelas, registrarAuditoria, escapeHtml
+  escapeHtml, uid, parseCurrencyBR, formatCurrency, formatDate,
+  toISODate, getStatusClass, attachFieldValidators, registrarAuditoria
 } from './utils.js';
 
-let cacheLancamentos = [];
+const SITUACOES_RECEBER = ['A Receber', 'Recebido', 'Previsão', 'Vencido', 'Baixado'];
+
+let cacheReceber = [];
+let cacheBoletos = [];
+let anexosTempReceber = [];
 
 document.addEventListener('DOMContentLoaded', () => {
-    const userUid = localStorage.getItem('userUid');
-    if (!userUid) { window.location.href = 'index.html'; return; }
+  if (!localStorage.getItem('userUid')) {
+    window.location.href = 'index.html';
+    return;
+  }
 
-    popularSituacoes();
-    initEventListeners();
-    loadLaunches();
-    handleAcao();
+  attachFieldValidators(document);
+  popularSituacoesReceber();
+  initListenersReceber();
+  loadReceberData();
+  handleAcaoReceber();
 });
 
-function handleAcao() {
-    const acao = new URLSearchParams(location.search).get('acao');
-    if (!acao) return;
-    const flash = (id) => {
-        const el = document.getElementById(id);
-        if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); }
+function handleAcaoReceber() {
+  const acao = new URLSearchParams(location.search).get('acao');
+  if (!acao) return;
+  if (acao === 'novo') abrirModalReceber();
+  else if (acao === 'baixa') abrirModalBaixaLoteReceber();
+  else if (acao === 'gerar') abrirModalGerarLoteReceber();
+  else if (acao === 'boleto') abrirModalBoleto();
+  else if (acao === 'recibo') abrirModalReciboReceber();
+}
+
+function popularSituacoesReceber() {
+  const sel = document.getElementById('recSituacao');
+  if (sel) {
+    sel.innerHTML = SITUACOES_RECEBER.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+  }
+
+  const filter = document.getElementById('recSituacaoFilter');
+  if (filter) {
+    filter.innerHTML = '<option value="all">Todas as situações</option>' +
+      SITUACOES_RECEBER.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+  }
+
+  const baixaFilter = document.getElementById('recBaixaSituacaoFilter');
+  if (baixaFilter) {
+    baixaFilter.innerHTML = '<option value="all">Todas pendentes</option>' +
+      SITUACOES_RECEBER.filter(s => !['Recebido', 'Baixado'].includes(s))
+        .map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+  }
+}
+
+function initListenersReceber() {
+  document.querySelectorAll('.rec-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.rec-tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.rec-tab-panel').forEach(p => { p.style.display = 'none'; });
+      const target = document.getElementById('rec-tab-' + btn.dataset.tab);
+      if (target) target.style.display = 'block';
+    });
+  });
+
+  document.getElementById('btnNovoReceber')?.addEventListener('click', () => abrirModalReceber());
+  document.getElementById('modalReceberClose')?.addEventListener('click', fecharModalReceber);
+  document.getElementById('btnCancelarReceber')?.addEventListener('click', fecharModalReceber);
+  document.getElementById('formReceber')?.addEventListener('submit', salvarRecebimento);
+
+  document.getElementById('recSituacao')?.addEventListener('change', toggleCaixaRecebimento);
+  ['recValor', 'recMulta', 'recJuros', 'recAtualizacao', 'recDesconto'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', calcularValorRecebidoAutomatico);
+  });
+
+  [
+    'recSearchFilter', 'recSituacaoFilter', 'recClienteFilter', 'recVencFilter',
+    'recEmissaoFilter', 'recPagtoFilter', 'recValorFilter', 'recPlanoFilter',
+    'recCentroFilter', 'recContaFilter', 'recDocFilter'
+  ].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', renderTabelaReceber);
+    document.getElementById(id)?.addEventListener('change', renderTabelaReceber);
+  });
+
+  document.getElementById('btnBaixaLoteReceber')?.addEventListener('click', abrirModalBaixaLoteReceber);
+  document.getElementById('modalBaixaReceberClose')?.addEventListener('click', fecharModalBaixaLoteReceber);
+  document.getElementById('recBaixaCancelar')?.addEventListener('click', fecharModalBaixaLoteReceber);
+  document.getElementById('recBaixaConfirmar')?.addEventListener('click', confirmarBaixaLoteReceber);
+  document.getElementById('recBaixaSelectAll')?.addEventListener('change', e => {
+    document.querySelectorAll('.rec-baixa-cb').forEach(cb => { cb.checked = e.target.checked; });
+  });
+
+  ['recBaixaBusca', 'recBaixaSituacaoFilter', 'recBaixaClienteFilter'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', renderListaBaixaReceber);
+    document.getElementById(id)?.addEventListener('change', renderListaBaixaReceber);
+  });
+
+  document.getElementById('btnGerarLoteReceber')?.addEventListener('click', abrirModalGerarLoteReceber);
+  document.getElementById('modalGerarReceberClose')?.addEventListener('click', fecharModalGerarLoteReceber);
+  document.getElementById('recGlCancelar')?.addEventListener('click', fecharModalGerarLoteReceber);
+  document.getElementById('recGlPreviewBtn')?.addEventListener('click', previewParcelasReceber);
+  document.getElementById('recGlGerar')?.addEventListener('click', gerarParcelasLoteReceber);
+
+  document.getElementById('btnExcluirLoteReceber')?.addEventListener('click', excluirLoteReceber);
+  document.getElementById('recSelectAllLote')?.addEventListener('change', e => {
+    document.querySelectorAll('.rec-lote-cb').forEach(cb => { cb.checked = e.target.checked; });
+  });
+
+  document.getElementById('btnBoleto')?.addEventListener('click', () => abrirModalBoleto());
+  document.getElementById('modalBoletoClose')?.addEventListener('click', fecharModalBoleto);
+  document.getElementById('fecharBoleto')?.addEventListener('click', fecharModalBoleto);
+  document.getElementById('imprimirBoleto')?.addEventListener('click', () => window.print());
+
+  document.getElementById('btnReciboReceber')?.addEventListener('click', () => abrirModalReciboReceber());
+  document.getElementById('modalReciboReceberClose')?.addEventListener('click', fecharModalReciboReceber);
+  document.getElementById('fecharReciboReceber')?.addEventListener('click', fecharModalReciboReceber);
+  document.getElementById('imprimirReciboReceber')?.addEventListener('click', () => window.print());
+
+  document.getElementById('recAnexosInput')?.addEventListener('change', handleAnexosReceber);
+}
+
+function toggleCaixaRecebimento() {
+  const sit = document.getElementById('recSituacao')?.value || '';
+  const box = document.getElementById('recCaixaRecebimentoBox');
+  if (box) box.style.display = ['Recebido', 'Baixado'].includes(sit) ? 'block' : 'none';
+  if (['Recebido', 'Baixado'].includes(sit)) {
+    const dtRec = document.getElementById('recDtRecebimento');
+    if (dtRec && !dtRec.value) dtRec.value = toISODate(new Date());
+    calcularValorRecebidoAutomatico();
+  }
+}
+
+function calcularValorRecebidoAutomatico() {
+  const valor = parseCurrencyBR(document.getElementById('recValor')?.value);
+  const multa = parseCurrencyBR(document.getElementById('recMulta')?.value);
+  const juros = parseCurrencyBR(document.getElementById('recJuros')?.value);
+  const atual = parseCurrencyBR(document.getElementById('recAtualizacao')?.value);
+  const desc = parseCurrencyBR(document.getElementById('recDesconto')?.value);
+  const total = Math.max(0, valor + multa + juros + atual - desc);
+  const campoRec = document.getElementById('recVlrRecebido');
+  if (campoRec) campoRec.value = total.toFixed(2);
+}
+
+function handleAnexosReceber(e) {
+  const files = Array.from(e.target.files || []);
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      anexosTempReceber.push({
+        id: uid('anx_'),
+        nome: file.name,
+        tipo: file.type || 'application/octet-stream',
+        tamanho: file.size,
+        dataUrl: reader.result
+      });
+      renderAnexosReceber();
     };
-    if (acao === 'novo') abrirModal();
-    else if (acao === 'baixa') flash('btnBaixaLote');
-    else if (acao === 'gerar') flash('btnGerarLote');
-    else if (acao === 'boleto') alert('Use o botão 🧾 em cada lançamento para gerar o boleto.');
-    else if (acao === 'recibo') alert('Use o botão 📄 em cada lançamento para gerar o recibo.');
+    reader.readAsDataURL(file);
+  });
 }
 
-function popularSituacoes() {
-    const sel = document.getElementById('situacao');
-    if (sel) sel.innerHTML = SITUACOES_RECEBER.map(s => `<option value="${s}">${s}</option>`).join('');
-    const filter = document.getElementById('situacaoFilter');
-    if (filter) filter.innerHTML = '<option value="all">Todas as situações</option>' + SITUACOES_RECEBER.map(s => `<option value="${s}">${s}</option>`).join('');
+function renderAnexosReceber() {
+  const hist = document.getElementById('recAnexosHistorico');
+  if (!hist) return;
+  if (!anexosTempReceber.length) {
+    hist.innerHTML = '<small style="color:var(--text-medium);">Nenhum anexo adicionado.</small>';
+    return;
+  }
+  hist.innerHTML = anexosTempReceber.map(a =>
+    `<div>📎 ${escapeHtml(a.nome)} (${Math.max(1, Math.round((a.tamanho || 0) / 1024))} KB)</div>`
+  ).join('');
 }
 
-function initEventListeners() {
-    document.querySelectorAll('.tab-btn').forEach(b => {
-        b.addEventListener('click', () => {
-            document.querySelectorAll('.tab-btn').forEach(x => x.classList.remove('active'));
-            b.classList.add('active');
-            document.querySelectorAll('.tab-panel').forEach(p => p.style.display = 'none');
-            document.getElementById('tab-' + b.dataset.tab).style.display = 'block';
-        });
-    });
-    document.getElementById('modalClose')?.addEventListener('click', fecharModal);
-    document.getElementById('btnCancelar')?.addEventListener('click', fecharModal);
-    document.getElementById('formLancamento')?.addEventListener('submit', salvarLancamento);
-    document.getElementById('btnGerarLote')?.addEventListener('click', () => { document.getElementById('modalGerarLote').style.display = 'flex'; });
-    document.getElementById('modalGerarLoteClose')?.addEventListener('click', () => { document.getElementById('modalGerarLote').style.display = 'none'; });
-    document.getElementById('glCancelar')?.addEventListener('click', () => { document.getElementById('modalGerarLote').style.display = 'none'; });
-    document.getElementById('glPreviewBtn')?.addEventListener('click', previewParcelas);
-    document.getElementById('glGerar')?.addEventListener('click', gerarParcelasLote);
-    document.getElementById('modalBaixaLoteClose')?.addEventListener('click', () => { document.getElementById('modalBaixaLote').style.display = 'none'; });
-    document.getElementById('baixaCancelar')?.addEventListener('click', () => { document.getElementById('modalBaixaLote').style.display = 'none'; });
-    document.getElementById('baixaConfirmar')?.addEventListener('click', confirmarBaixaLote);
-    document.getElementById('baixaSelectAll')?.addEventListener('change', (e) => { document.querySelectorAll('.baixa-cb').forEach(c => c.checked = e.target.checked); });
-
-    document.getElementById('situacaoFilter')?.addEventListener('change', renderTabela);
-    document.getElementById('clienteFilter')?.addEventListener('change', renderTabela);
-    document.getElementById('periodFilter')?.addEventListener('change', renderTabela);
-    document.getElementById('searchFilter')?.addEventListener('input', renderTabela);
-
-    document.getElementById('selectAllLote')?.addEventListener('change', (e) => {
-        document.querySelectorAll('.lote-checkbox').forEach(cb => cb.checked = e.target.checked);
-    });
-
-    document.getElementById('btnBaixaLote')?.addEventListener('click', baixaLote);
-    document.getElementById('btnExcluirLote')?.addEventListener('click', excluirLote);
-    document.getElementById('btnGerarLote')?.addEventListener('click', gerarEmLote);
-}
-
-async function loadLaunches() {
-    const tbody = document.getElementById('receivesTableBody');
-    if (!tbody) return;
+async function loadReceberData() {
+  const tbody = document.getElementById('receivesTableBody');
+  if (tbody) {
     tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--text-medium);">Carregando...</td></tr>';
-
-    try {
-        const snapshot = await db.collection('lancamentos')
-            .where('uid', '==', localStorage.getItem('userUid'))
-            .where('tipo', '==', 'receita')
-            .orderBy('dtVencimento', 'asc')
-            .get();
-
-        cacheLancamentos = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderTabela();
-    } catch (error) {
-        console.error('Erro:', error);
-        tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--error-color);">Erro ao carregar</td></tr>';
+  }
+  try {
+    const [all, boletos] = await Promise.all([
+      fetchCollectionScoped('lancamentos'),
+      fetchCollectionScoped('boletos')
+    ]);
+    cacheReceber = all
+      .filter(l => isReceitaTipo(l.tipo))
+      .sort((a, b) => new Date(a.dtVencimento || 0) - new Date(b.dtVencimento || 0));
+    cacheBoletos = boletos;
+    popularFiltroClientes();
+    renderTabelaReceber();
+  } catch (err) {
+    console.error('Erro ao carregar contas a receber:', err);
+    if (tbody) {
+      tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--error-color);">Erro ao carregar recebimentos.</td></tr>';
     }
+  }
 }
 
-function abrirBaixaLote() {
-    const body = document.getElementById('baixaBody');
-    const abertos = cacheLancamentos.filter(l => ['A Receber', 'Vencido', 'Previsão'].includes(l.situacao || 'A Receber'));
-    body.innerHTML = abertos.map(l => `<tr>
-        <td><input type="checkbox" class="baixa-cb" data-id="${escapeHtml(l.id)}"></td>
+function popularFiltroClientes() {
+  const sel = document.getElementById('recClienteFilter');
+  if (!sel) return;
+  const atual = sel.value;
+  const nomes = Array.from(new Set(cacheReceber.map(l => l.cliente || l.fornecedor).filter(Boolean))).sort();
+  sel.innerHTML = '<option value="all">Todos os clientes</option>' +
+    nomes.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+  if (atual && nomes.includes(atual)) sel.value = atual;
+}
+
+function getFiltradosReceber() {
+  const q = (document.getElementById('recSearchFilter')?.value || '').trim().toLowerCase();
+  const sit = document.getElementById('recSituacaoFilter')?.value || 'all';
+  const cli = document.getElementById('recClienteFilter')?.value || 'all';
+  const venc = document.getElementById('recVencFilter')?.value || '';
+  const emissao = document.getElementById('recEmissaoFilter')?.value || '';
+  const pagto = document.getElementById('recPagtoFilter')?.value || '';
+  const valorMin = parseCurrencyBR(document.getElementById('recValorFilter')?.value);
+  const plano = (document.getElementById('recPlanoFilter')?.value || '').trim().toLowerCase();
+  const centro = (document.getElementById('recCentroFilter')?.value || '').trim().toLowerCase();
+  const conta = (document.getElementById('recContaFilter')?.value || '').trim().toLowerCase();
+  const doc = (document.getElementById('recDocFilter')?.value || '').trim().toLowerCase();
+
+  return cacheReceber.filter(l => {
+    const clienteNome = l.cliente || l.fornecedor || '';
+    if (sit !== 'all' && l.situacao !== sit) return false;
+    if (cli !== 'all' && clienteNome !== cli) return false;
+    if (venc && String(l.dtVencimento || '').slice(0, 10) !== venc) return false;
+    if (emissao && String(l.dtEmissao || '').slice(0, 10) !== emissao) return false;
+    if (pagto && String(l.dtRecebimento || l.dtPagamento || '').slice(0, 10) !== pagto) return false;
+    if (valorMin > 0 && (Number(l.valor) || 0) < valorMin) return false;
+    if (plano && !String(l.planoConta || '').toLowerCase().includes(plano)) return false;
+    if (centro && !String(l.centroCusto || '').toLowerCase().includes(centro)) return false;
+    if (conta && !String(l.conta || '').toLowerCase().includes(conta)) return false;
+    if (doc && !String(l.numDocumento || '').toLowerCase().includes(doc)) return false;
+    if (q) {
+      const texto = Object.values(l).map(v => typeof v === 'object' ? JSON.stringify(v) : String(v ?? '')).join(' ').toLowerCase();
+      if (!texto.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderTabelaReceber() {
+  const tbody = document.getElementById('receivesTableBody');
+  if (!tbody) return;
+  const lista = getFiltradosReceber();
+  if (!lista.length) {
+    tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum recebimento encontrado.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = lista.map(l => {
+    const clienteNome = l.cliente || l.fornecedor || '—';
+    const dtRec = l.dtRecebimento || l.dtPagamento;
+    const vlrRec = l.vlrRecebido || l.vlrPago;
+    return `
+      <tr>
+        <td><input type="checkbox" class="rec-lote-cb" value="${escapeHtml(l.id)}"></td>
+        <td><span class="status-badge ${getStatusClass(l.situacao)}">${escapeHtml(l.situacao || 'A Receber')}</span></td>
         <td>${formatDate(l.dtVencimento)}</td>
-        <td>${escapeHtml(l.fornecedorCliente) || '—'}</td>
-        <td>${escapeHtml(l.detalhes) || '—'}</td>
+        <td>${escapeHtml(clienteNome)}</td>
+        <td>${escapeHtml(l.detalhes || '—')}</td>
         <td>${formatCurrency(l.valor)}</td>
-        <td>${escapeHtml(l.situacao || 'A Receber')}</td>
-    </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum em aberto</td></tr>';
-    document.getElementById('modalBaixaLote').style.display = 'flex';
+        <td>${escapeHtml(l.correntista || '—')}</td>
+        <td>${escapeHtml(l.conta || '—')}</td>
+        <td>${escapeHtml(l.planoConta || '—')}</td>
+        <td>${escapeHtml(l.centroCusto || '—')}</td>
+        <td>${(l.anexos && l.anexos.length) ? `📎 ${l.anexos.length}` : '—'}</td>
+        <td>${escapeHtml(l.numDocumento || '—')}</td>
+        <td>${formatDate(dtRec)}</td>
+        <td>${vlrRec ? formatCurrency(vlrRec) : '—'}</td>
+        <td>${escapeHtml(l.criadoPorNome || l.criadoPor || '—')}</td>
+        <td>${formatDate(l.dtEmissao)}</td>
+        <td>${formatDate(l.criadoEm)}</td>
+        <td>
+          <button type="button" class="action-btn editar" data-edit-rec="${escapeHtml(l.id)}" title="Editar">✏️</button>
+          <button type="button" class="action-btn excluir" data-del-rec="${escapeHtml(l.id)}" title="Excluir">🗑️</button>
+          <button type="button" class="action-btn" data-bol-rec="${escapeHtml(l.id)}" title="Boleto">🧾</button>
+          <button type="button" class="action-btn" data-rec-rec="${escapeHtml(l.id)}" title="Recibo">📄</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  tbody.querySelectorAll('[data-edit-rec]').forEach(btn => {
+    btn.addEventListener('click', () => abrirModalReceber(btn.getAttribute('data-edit-rec')));
+  });
+  tbody.querySelectorAll('[data-del-rec]').forEach(btn => {
+    btn.addEventListener('click', () => excluirRecebimento(btn.getAttribute('data-del-rec')));
+  });
+  tbody.querySelectorAll('[data-bol-rec]').forEach(btn => {
+    btn.addEventListener('click', () => abrirModalBoleto(btn.getAttribute('data-bol-rec')));
+  });
+  tbody.querySelectorAll('[data-rec-rec]').forEach(btn => {
+    btn.addEventListener('click', () => abrirModalReciboReceber(btn.getAttribute('data-rec-rec')));
+  });
 }
 
-async function confirmarBaixaLote() {
-    const ids = Array.from(document.querySelectorAll('.baixa-cb:checked')).map(c => c.dataset.id);
-    if (!ids.length) { alert('Selecione ao menos um.'); return; }
-    const conta = document.getElementById('baixaConta').value;
-    const dt = document.getElementById('baixaDt').value;
-    const vlr = Number(document.getElementById('baixaVlr').value) || 0;
-    try {
-        for (const id of ids) {
-            await db.collection('lancamentos').doc(id).update({ situacao: 'Recebido', conta, dtPagamento: dt, vlrPago: vlr });
-        }
-        await loadLancamentos();
-        renderTabela();
-        document.getElementById('modalBaixaLote').style.display = 'none';
-        alert('Baixa realizada.');
-    } catch (e) { alert('Erro: ' + e.message); }
-}
+function abrirModalReceber(id = null) {
+  const form = document.getElementById('formReceber');
+  form?.reset();
+  anexosTempReceber = [];
+  const editIdEl = document.getElementById('recEditId');
+  if (editIdEl) editIdEl.value = '';
+  const modalTitle = document.getElementById('modalReceberTitle');
+  if (modalTitle) modalTitle.textContent = id ? 'Editar Conta a Receber' : 'Nova Conta a Receber';
 
-function previewParcelas() {
-    const qtd = parseInt(document.getElementById('glQtd').value) || 1;
-    const valorTotal = Number(document.getElementById('glValor').value) || 0;
-    const vlrParc = Number(document.getElementById('glVlrParc').value) || (valorTotal / qtd);
-    const venc0 = new Date(document.getElementById('glVenc').value || Date.now());
-    const desc = document.getElementById('glDesc').value || '';
-    const ident = document.getElementById('glIdent').checked;
-    const body = document.getElementById('glPreviewBody');
-    body.innerHTML = '';
-    for (let i = 0; i < qtd; i++) {
-        const d = new Date(venc0); d.setMonth(d.getMonth() + i);
-        const parcLabel = ident ? `${i + 1}/${qtd}` : '';
-        const tr = document.createElement('tr');
-        tr.innerHTML = `<td><input type="date" value="${d.toISOString().slice(0, 10)}" class="gl-venc"></td>
-            <td><input value="${escapeHtml(desc)}" class="gl-desc"></td>
-            <td><input value="${parcLabel}" class="gl-parc"></td>
-            <td><input type="number" step="0.01" value="${vlrParc.toFixed(2)}" class="gl-valor"></td>`;
-        body.appendChild(tr);
+  if (id) {
+    const item = cacheReceber.find(x => x.id === id);
+    if (item) {
+      if (editIdEl) editIdEl.value = item.id;
+      const setVal = (fieldId, val) => {
+        const el = document.getElementById(fieldId);
+        if (el) el.value = val ?? '';
+      };
+      setVal('recSituacao', item.situacao || 'A Receber');
+      setVal('recDtVencimento', toISODate(item.dtVencimento));
+      setVal('recCliente', item.cliente || item.fornecedor);
+      setVal('recDetalhes', item.detalhes);
+      setVal('recValor', item.valor);
+      setVal('recCorrentista', item.correntista);
+      setVal('recConta', item.conta);
+      setVal('recPlanoConta', item.planoConta);
+      setVal('recCentroCusto', item.centroCusto);
+      setVal('recNumDocumento', item.numDocumento);
+      setVal('recDtEmissao', toISODate(item.dtEmissao));
+      setVal('recDtRecebimento', toISODate(item.dtRecebimento || item.dtPagamento));
+      setVal('recVlrRecebido', item.vlrRecebido || item.vlrPago);
+      setVal('recMulta', item.multa);
+      setVal('recJuros', item.juros);
+      setVal('recAtualizacao', item.atualizacaoMonetaria);
+      setVal('recDesconto', item.desconto);
+      anexosTempReceber = Array.isArray(item.anexos) ? [...item.anexos] : [];
     }
+  } else {
+    const dtVenc = document.getElementById('recDtVencimento');
+    const dtEm = document.getElementById('recDtEmissao');
+    if (dtVenc && !dtVenc.value) dtVenc.value = toISODate(new Date());
+    if (dtEm && !dtEm.value) dtEm.value = toISODate(new Date());
+  }
+
+  renderAnexosReceber();
+  toggleCaixaRecebimento();
+  const modal = document.getElementById('modalReceber');
+  if (modal) modal.style.display = 'flex';
 }
 
-async function gerarParcelasLote() {
-    const rows = document.querySelectorAll('#glPreviewBody tr');
-    if (!rows.length) { alert('Gere a pré-visualização primeiro.'); return; }
-    const plano = document.getElementById('glPlano').value;
-    const centro = document.getElementById('glCentro').value;
-    const forn = document.getElementById('glForn').value;
-    const corr = document.getElementById('glCorr').value;
-    const emissao = document.getElementById('glEmissao').value;
-    try {
-        const batch = db.batch();
-        rows.forEach(tr => {
-            const venc = tr.querySelector('.gl-venc').value;
-            const desc = tr.querySelector('.gl-desc').value;
-            const parc = tr.querySelector('.gl-parc').value;
-            const valor = Number(tr.querySelector('.gl-valor').value) || 0;
-            const ref = db.collection('lancamentos').doc();
-            batch.set(ref, {
-                tipo: 'receita', situacao: 'A Receber', dtVencimento: venc, dtEmissao: emissao,
-                fornecedorCliente: forn, detalhes: desc, valor, planoConta: plano, centroCusto: centro,
-                correntista: corr, parcela: parc, criadoEm: new Date().toISOString()
-            });
-        });
-        await batch.commit();
-        await loadLancamentos();
-        renderTabela();
-        document.getElementById('modalGerarLote').style.display = 'none';
-        alert('Parcelas geradas.');
-    } catch (e) { alert('Erro: ' + e.message); }
+function fecharModalReceber() {
+  const modal = document.getElementById('modalReceber');
+  if (modal) modal.style.display = 'none';
 }
 
-function renderTabela() {
-    const tbody = document.getElementById('receivesTableBody');
-    if (!tbody) return;
+async function salvarRecebimento(e) {
+  e.preventDefault();
+  const editId = document.getElementById('recEditId')?.value || '';
+  const valor = parseCurrencyBR(document.getElementById('recValor')?.value);
+  if (valor <= 0) {
+    alert('Informe um valor maior que zero.');
+    return;
+  }
 
-    const situacao = document.getElementById('situacaoFilter')?.value || 'all';
-    const cliente = document.getElementById('clienteFilter')?.value || 'all';
-    const periodo = document.getElementById('periodFilter')?.value || '';
-    const busca = (document.getElementById('searchFilter')?.value || '').toLowerCase().trim();
+  const situacao = document.getElementById('recSituacao')?.value || 'A Receber';
+  const cliente = (document.getElementById('recCliente')?.value || '').trim();
+  const recebido = ['Recebido', 'Baixado'].includes(situacao);
 
-    let lista = cacheLancamentos.slice();
-    if (situacao !== 'all') lista = lista.filter(l => (l.situacao || 'A Receber') === situacao);
-    if (cliente !== 'all') lista = lista.filter(l => l.fornecedorCliente === cliente);
-    if (periodo) lista = lista.filter(l => (l.dtVencimento || '').slice(0, 10) === periodo);
-    if (busca) {
-        lista = lista.filter(l => {
-            const blob = [l.dtVencimento, l.dtEmissao, l.dtPagamento, l.fornecedorCliente, l.detalhes, l.valor, l.planoConta, l.centroCusto, l.conta, l.situacao, l.nrDocumento]
-                .map(v => v == null ? '' : String(v)).toLowerCase().join(' ');
-            return blob.includes(busca);
-        });
-    }
+  const payload = {
+    tipo: 'receita',
+    situacao,
+    dtVencimento: document.getElementById('recDtVencimento')?.value || toISODate(new Date()),
+    cliente,
+    fornecedor: cliente,
+    detalhes: (document.getElementById('recDetalhes')?.value || '').trim(),
+    valor,
+    correntista: (document.getElementById('recCorrentista')?.value || '').trim(),
+    conta: (document.getElementById('recConta')?.value || '').trim(),
+    planoConta: (document.getElementById('recPlanoConta')?.value || '').trim(),
+    centroCusto: (document.getElementById('recCentroCusto')?.value || '').trim(),
+    numDocumento: (document.getElementById('recNumDocumento')?.value || '').trim(),
+    dtEmissao: document.getElementById('recDtEmissao')?.value || toISODate(new Date()),
+    dtRecebimento: recebido
+      ? (document.getElementById('recDtRecebimento')?.value || toISODate(new Date()))
+      : '',
+    vlrRecebido: recebido
+      ? (parseCurrencyBR(document.getElementById('recVlrRecebido')?.value) || valor)
+      : 0,
+    multa: parseCurrencyBR(document.getElementById('recMulta')?.value),
+    juros: parseCurrencyBR(document.getElementById('recJuros')?.value),
+    atualizacaoMonetaria: parseCurrencyBR(document.getElementById('recAtualizacao')?.value),
+    desconto: parseCurrencyBR(document.getElementById('recDesconto')?.value),
+    anexos: anexosTempReceber,
+    uid: auth.currentUser?.uid || localStorage.getItem('userUid'),
+    empresaId: localStorage.getItem('empresaId') || null,
+    criadoPor: localStorage.getItem('userEmail') || '',
+    criadoPorNome: localStorage.getItem('userNome') || localStorage.getItem('userEmail') || ''
+  };
 
-    if (!lista.length) {
-        tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum lançamento encontrado</td></tr>';
-        return;
-    }
-
-    tbody.innerHTML = lista.map(l => {
-        const s = l.situacao || 'A Receber';
-        const esc = escapeHtml;
-        return `<tr>
-            <td><input type="checkbox" class="lote-checkbox" data-id="${esc(l.id)}"></td>
-            <td><span class="status-badge ${getStatusClass(s)}">${esc(s)}</span></td>
-            <td>${formatDate(l.dtVencimento)}</td>
-            <td>${esc(l.fornecedorCliente) || '—'}</td>
-            <td>${esc(l.detalhes) || '—'}${l.parcela ? ` <small>(${esc(l.parcela)}/${esc(l.parcelaTotal)})</small>` : ''}</td>
-            <td>${formatCurrency(l.valor)}</td>
-            <td>${esc(l.correntista) || '—'}</td>
-            <td>${esc(l.conta) || '—'}</td>
-            <td>${esc(l.planoConta) || '—'}</td>
-            <td>${esc(l.centroCusto) || '—'}</td>
-            <td>${l.anexos === 'sim' ? '📎 Sim' : 'Não'}</td>
-            <td>${esc(l.nrDocumento) || '—'}</td>
-            <td>${l.dtPagamento ? formatDate(l.dtPagamento) : '—'}</td>
-            <td>${l.vlrPago ? formatCurrency(l.vlrPago) : '—'}</td>
-            <td>${esc(l.criadoPor) || '—'}</td>
-            <td>${formatDate(l.dtEmissao)}</td>
-            <td>${formatDate(l.criadoEm)}</td>
-            <td>
-                <button class="action-btn editar" title="Editar" data-action="edit" data-id="${esc(l.id)}">✎</button>
-                <button class="action-btn editar" title="Boleto" data-action="boleto" data-id="${esc(l.id)}">🧾</button>
-                <button class="action-btn editar" title="Recibo" data-action="recibo" data-id="${esc(l.id)}">📄</button>
-                <button class="action-btn excluir" title="Excluir" data-action="del" data-id="${esc(l.id)}">✕</button>
-            </td>
-        </tr>`;
-    }).join('');
-
-    tbody.querySelectorAll('.action-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const id = btn.dataset.id;
-            switch (btn.dataset.action) {
-                case 'edit': abrirModal(id); break;
-                case 'del': excluirUm(id); break;
-                case 'boleto': gerarBoleto(id); break;
-                case 'recibo': gerarRecibo(id); break;
-            }
-        });
-    });
-}
-
-function abrirModal(id) {
-    const form = document.getElementById('formLancamento');
-    form.reset();
-    document.getElementById('docId').value = id || '';
-    document.getElementById('nParcelas').value = 1;
-    document.getElementById('dtEmissao').value = toISODate(new Date());
-    document.getElementById('dtVencimento').value = toISODate(new Date());
-
-    if (id) {
-        const l = cacheLancamentos.find(x => x.id === id);
-        if (l) {
-            document.getElementById('modalTitle').textContent = 'Editar Lançamento';
-            Object.keys(l).forEach(k => {
-                const el = document.getElementById(k);
-                if (el && el.type !== 'checkbox') el.value = l[k] ?? '';
-            });
-            if (l.parcelaTotal) document.getElementById('nParcelas').value = 1;
-        }
-    } else {
-        document.getElementById('modalTitle').textContent = 'Novo Lançamento';
-    }
-    document.getElementById('modalLancamento').style.display = 'flex';
-}
-
-function fecharModal() {
-    document.getElementById('modalLancamento').style.display = 'none';
-}
-
-async function salvarLancamento(e) {
-    e.preventDefault();
-    const userUid = localStorage.getItem('userUid');
-    const id = document.getElementById('docId').value;
-    const nParcelas = parseInt(document.getElementById('nParcelas').value) || 1;
-
-    const base = {
-        uid: userUid,
-        tipo: 'receita',
-        situacao: document.getElementById('situacao').value,
-        dtEmissao: document.getElementById('dtEmissao').value,
-        dtVencimento: document.getElementById('dtVencimento').value,
-        fornecedorCliente: document.getElementById('fornecedorCliente').value.trim(),
-        detalhes: document.getElementById('detalhes').value.trim(),
-        valor: parseFloat(document.getElementById('valor').value) || 0,
-        correntista: document.getElementById('correntista').value.trim(),
-        conta: document.getElementById('conta').value.trim(),
-        planoConta: document.getElementById('planoConta').value.trim(),
-        centroCusto: document.getElementById('centroCusto').value.trim(),
-        nrDocumento: document.getElementById('nrDocumento').value.trim(),
-        anexos: document.getElementById('anexos').value,
-        dtPagamento: document.getElementById('dtPagamento').value,
-        vlrPago: parseFloat(document.getElementById('vlrPago').value) || 0,
-        criadoPor: localStorage.getItem('userEmail') || '—',
+  try {
+    if (editId) {
+      await db.collection('lancamentos').doc(editId).set({
+        ...payload,
         atualizadoEm: new Date().toISOString()
+      }, { merge: true });
+      await registrarAuditoria('receber_editar', { id: editId, cliente, valor });
+    } else {
+      const ref = await db.collection('lancamentos').add({
+        ...payload,
+        criadoEm: new Date().toISOString()
+      });
+      await registrarAuditoria('receber_criar', { id: ref.id, cliente, valor });
+    }
+    fecharModalReceber();
+    await loadReceberData();
+  } catch (err) {
+    alert('Erro ao salvar recebimento: ' + err.message);
+  }
+}
+
+async function excluirRecebimento(id) {
+  if (!confirm('Deseja realmente excluir este recebimento?')) return;
+  try {
+    await db.collection('lancamentos').doc(id).delete();
+    await registrarAuditoria('receber_excluir', { id });
+    await loadReceberData();
+  } catch (err) {
+    alert('Erro ao excluir: ' + err.message);
+  }
+}
+
+async function excluirLoteReceber() {
+  const ids = Array.from(document.querySelectorAll('.rec-lote-cb:checked')).map(cb => cb.value);
+  if (!ids.length) {
+    alert('Selecione ao menos um recebimento.');
+    return;
+  }
+  if (!confirm(`Excluir ${ids.length} recebimento(s) selecionado(s)?`)) return;
+  try {
+    await Promise.all(ids.map(id => db.collection('lancamentos').doc(id).delete()));
+    await registrarAuditoria('receber_excluir_lote', { quantidade: ids.length, ids });
+    await loadReceberData();
+  } catch (err) {
+    alert('Erro na exclusão em lote: ' + err.message);
+  }
+}
+
+function abrirModalBaixaLoteReceber() {
+  const dt = document.getElementById('recBaixaDataRecebimento');
+  if (dt && !dt.value) dt.value = toISODate(new Date());
+  renderListaBaixaReceber();
+  const modal = document.getElementById('modalBaixaReceber');
+  if (modal) modal.style.display = 'flex';
+}
+
+function fecharModalBaixaLoteReceber() {
+  const modal = document.getElementById('modalBaixaReceber');
+  if (modal) modal.style.display = 'none';
+}
+
+function renderListaBaixaReceber() {
+  const container = document.getElementById('recBaixaListaContainer');
+  if (!container) return;
+  const q = (document.getElementById('recBaixaBusca')?.value || '').trim().toLowerCase();
+  const sit = document.getElementById('recBaixaSituacaoFilter')?.value || 'all';
+  const marcadas = new Set(Array.from(document.querySelectorAll('.rec-lote-cb:checked')).map(cb => cb.value));
+
+  const pendentes = cacheReceber.filter(l => {
+    if (['Recebido', 'Baixado'].includes(l.situacao)) return false;
+    if (sit !== 'all' && l.situacao !== sit) return false;
+    if (q) {
+      const hay = `${l.cliente || l.fornecedor || ''} ${l.detalhes || ''} ${l.numDocumento || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (!pendentes.length) {
+    container.innerHTML = '<div style="padding:14px;text-align:center;color:var(--text-medium);">Nenhum recebimento pendente.</div>';
+    return;
+  }
+
+  container.innerHTML = pendentes.map(l => `
+    <label style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid var(--border);gap:10px;">
+      <span style="display:flex;align-items:center;gap:8px;">
+        <input type="checkbox" class="rec-baixa-cb" value="${escapeHtml(l.id)}" ${marcadas.has(l.id) ? 'checked' : ''}>
+        <span>${formatDate(l.dtVencimento)} — <strong>${escapeHtml(l.cliente || l.fornecedor || 'Sem cliente')}</strong> (${escapeHtml(l.detalhes || '—')})</span>
+      </span>
+      <strong>${formatCurrency(l.valor)}</strong>
+    </label>
+  `).join('');
+}
+
+async function confirmarBaixaLoteReceber() {
+  const ids = Array.from(document.querySelectorAll('.rec-baixa-cb:checked')).map(cb => cb.value);
+  if (!ids.length) {
+    alert('Selecione ao menos um recebimento para baixar.');
+    return;
+  }
+  const dtRec = document.getElementById('recBaixaDataRecebimento')?.value || toISODate(new Date());
+  const conta = document.getElementById('recBaixaConta')?.value || '';
+
+  try {
+    await Promise.all(ids.map(id => {
+      const item = cacheReceber.find(x => x.id === id);
+      const updateData = {
+        situacao: 'Recebido',
+        dtRecebimento: dtRec,
+        vlrRecebido: Number(item?.valor || 0),
+        atualizadoEm: new Date().toISOString()
+      };
+      if (conta) updateData.conta = conta;
+      return db.collection('lancamentos').doc(id).set(updateData, { merge: true });
+    }));
+    await registrarAuditoria('receber_baixa_lote', { quantidade: ids.length, ids, dtRecebimento: dtRec });
+    fecharModalBaixaLoteReceber();
+    await loadReceberData();
+  } catch (err) {
+    alert('Erro na baixa em lote: ' + err.message);
+  }
+}
+
+function abrirModalGerarLoteReceber() {
+  const dt = document.getElementById('recGlPrimeiroVencimento');
+  if (dt && !dt.value) dt.value = toISODate(new Date());
+  const modal = document.getElementById('modalGerarReceber');
+  if (modal) modal.style.display = 'flex';
+}
+
+function fecharModalGerarLoteReceber() {
+  const modal = document.getElementById('modalGerarReceber');
+  if (modal) modal.style.display = 'none';
+}
+
+function calcularParcelasReceberLista() {
+  const qtd = Math.max(1, parseInt(document.getElementById('recGlQtdParcelas')?.value || '1', 10));
+  const total = parseCurrencyBR(document.getElementById('recGlValorTotal')?.value);
+  const primeiro = document.getElementById('recGlPrimeiroVencimento')?.value || toISODate(new Date());
+  const baseDate = new Date(primeiro + 'T12:00:00');
+  const vlrParcela = Number((total / qtd).toFixed(2));
+
+  const parcelas = [];
+  for (let i = 0; i < qtd; i++) {
+    const d = new Date(baseDate.getFullYear(), baseDate.getMonth() + i, baseDate.getDate());
+    const vlr = i === qtd - 1 ? Number((total - vlrParcela * (qtd - 1)).toFixed(2)) : vlrParcela;
+    parcelas.push({ parcela: `${i + 1}/${qtd}`, dtVencimento: toISODate(d), valor: vlr });
+  }
+  return parcelas;
+}
+
+function previewParcelasReceber() {
+  const preview = document.getElementById('recGlPreview');
+  if (!preview) return;
+  const parcelas = calcularParcelasReceberLista();
+  preview.innerHTML = parcelas.map(p =>
+    `<div>Parcela ${p.parcela} — Venc.: ${formatDate(p.dtVencimento)} — <strong>${formatCurrency(p.valor)}</strong></div>`
+  ).join('');
+}
+
+async function gerarParcelasLoteReceber() {
+  const parcelas = calcularParcelasReceberLista();
+  const cliente = (document.getElementById('recGlCliente')?.value || '').trim();
+  const detalhes = (document.getElementById('recGlDetalhes')?.value || 'Cobrança parcelada').trim();
+  const conta = (document.getElementById('recGlConta')?.value || '').trim();
+  const planoConta = (document.getElementById('recGlPlanoConta')?.value || '').trim();
+  const centroCusto = (document.getElementById('recGlCentroCusto')?.value || '').trim();
+
+  if (!parcelas.length || parcelas.every(p => p.valor <= 0)) {
+    alert('Informe um valor total válido.');
+    return;
+  }
+
+  try {
+    const baseDoc = {
+      tipo: 'receita',
+      situacao: 'A Receber',
+      cliente,
+      fornecedor: cliente,
+      conta,
+      planoConta,
+      centroCusto,
+      dtEmissao: toISODate(new Date()),
+      uid: auth.currentUser?.uid || localStorage.getItem('userUid'),
+      empresaId: localStorage.getItem('empresaId') || null,
+      criadoPor: localStorage.getItem('userEmail') || '',
+      criadoEm: new Date().toISOString()
     };
 
-    try {
-        if (id && nParcelas === 1) {
-            await db.collection('lancamentos').doc(id).set(base, { merge: true });
-        } else {
-            const dataBase = base.dtVencimento ? new Date(base.dtVencimento) : new Date();
-            const parcelas = gerarParcelas(base.valor, dataBase, nParcelas);
-            const batch = db.batch();
-            parcelas.forEach(p => {
-                const ref = db.collection('lancamentos').doc();
-                batch.set(ref, {
-                    ...base,
-                    valor: p.valor,
-                    dtVencimento: p.vencimento,
-                    parcela: `${p.numero}/${p.total}`,
-                    parcelaTotal: p.total,
-                    criadoEm: new Date().toISOString()
-                });
-            });
-            await batch.commit();
-        }
-        fecharModal();
-        await registrarAuditoria(id ? 'update' : 'create', 'contas-receber', id || 'novo', base.detalhes);
-        await loadLaunches();
-    } catch (err) {
-        console.error(err);
-        alert('Erro ao salvar: ' + err.message);
+    await Promise.all(parcelas.map(p => db.collection('lancamentos').add({
+      ...baseDoc,
+      detalhes: `${detalhes} (${p.parcela})`,
+      dtVencimento: p.dtVencimento,
+      valor: p.valor
+    })));
+
+    await registrarAuditoria('receber_gerar_lote', { cliente, parcelas: parcelas.length });
+    fecharModalGerarReceber();
+    await loadReceberData();
+  } catch (err) {
+    alert('Erro ao gerar parcelas: ' + err.message);
+  }
+}
+
+async function abrirModalBoleto(id = null) {
+  const item = id ? cacheReceber.find(x => x.id === id) : cacheReceber[0];
+  const area = document.getElementById('boletoConteudo');
+  if (area) {
+    if (!item) {
+      area.innerHTML = '<p>Nenhum lançamento disponível para emitir boleto.</p>';
+    } else {
+      const linha = `23793.38128 60000.000003 00000.000405 1 ${String(Math.round((Number(item.valor) || 0) * 100)).padStart(10, '0')}`;
+      try {
+        await db.collection('boletos').add({
+          lancamentoId: item.id,
+          cliente: item.cliente || item.fornecedor || '',
+          valor: Number(item.valor) || 0,
+          dtVencimento: item.dtVencimento || '',
+          linhaDigitavel: linha,
+          uid: auth.currentUser?.uid || localStorage.getItem('userUid'),
+          empresaId: localStorage.getItem('empresaId') || null,
+          criadoEm: new Date().toISOString()
+        });
+      } catch (_) {}
+
+      area.innerHTML = `
+        <div style="padding:16px;border:1px solid var(--border);border-radius:8px;">
+          <h3 style="margin-bottom:10px;">Demonstrativo de Boleto</h3>
+          <p><strong>Pagador / Cliente:</strong> ${escapeHtml(item.cliente || item.fornecedor || '—')}</p>
+          <p><strong>Descrição:</strong> ${escapeHtml(item.detalhes || '—')}</p>
+          <p><strong>Vencimento:</strong> ${formatDate(item.dtVencimento)}</p>
+          <p><strong>Valor:</strong> ${formatCurrency(item.valor)}</p>
+          <p><strong>Linha Digitável:</strong> <code>${escapeHtml(linha)}</code></p>
+        </div>
+      `;
     }
+  }
+  const modal = document.getElementById('modalBoleto');
+  if (modal) modal.style.display = 'flex';
 }
 
-async function excluirUm(id) {
-    if (!confirm('Excluir este lançamento?')) return;
-    try {
-        await db.collection('lancamentos').doc(id).delete();
-        await loadLaunches();
-    } catch (e) { alert('Erro: ' + e.message); }
+function fecharModalBoleto() {
+  const modal = document.getElementById('modalBoleto');
+  if (modal) modal.style.display = 'none';
 }
 
-function selecionados() {
-    return Array.from(document.querySelectorAll('.lote-checkbox:checked')).map(cb => cb.dataset.id);
+function abrirModalReciboReceber(id = null) {
+  const item = id ? cacheReceber.find(x => x.id === id) : cacheReceber[0];
+  const area = document.getElementById('reciboReceberConteudo');
+  if (area) {
+    if (!item) {
+      area.innerHTML = '<p>Nenhum recebimento disponível para recibo.</p>';
+    } else {
+      area.innerHTML = `
+        <div style="padding:16px;border:1px solid var(--border);border-radius:8px;">
+          <h3 style="margin-bottom:10px;">Recibo de Recebimento</h3>
+          <p><strong>Cliente:</strong> ${escapeHtml(item.cliente || item.fornecedor || '—')}</p>
+          <p><strong>Descrição:</strong> ${escapeHtml(item.detalhes || '—')}</p>
+          <p><strong>Vencimento:</strong> ${formatDate(item.dtVencimento)}</p>
+          <p><strong>Data Recebimento:</strong> ${formatDate(item.dtRecebimento || item.dtPagamento || item.dtVencimento)}</p>
+          <p><strong>Valor Recebido:</strong> ${formatCurrency(item.vlrRecebido || item.vlrPago || item.valor)}</p>
+          <p><strong>Documento:</strong> ${escapeHtml(item.numDocumento || '—')}</p>
+        </div>
+      `;
+    }
+  }
+  const modal = document.getElementById('modalReciboReceber');
+  if (modal) modal.style.display = 'flex';
 }
 
-async function baixaLote() {
-    const ids = selecionados();
-    if (!ids.length) { alert('Selecione ao menos um lançamento.'); return; }
-    const dt = prompt('Data de recebimento (dd/mm/aaaa):', formatDate(new Date()));
-    if (!dt) return;
-    const [dia, mes, ano] = dt.split('/');
-    const iso = `${ano}-${mes}-${dia}`;
-    try {
-        const batch = db.batch();
-        ids.forEach(id => {
-            const l = cacheLancamentos.find(x => x.id === id);
-            batch.set(db.collection('lancamentos').doc(id),
-                { situacao: 'Recebido', dtPagamento: iso, vlrPago: l?.valor || 0 }, { merge: true });
-        });
-        await batch.commit();
-        await loadLaunches();
-    } catch (e) { alert('Erro: ' + e.message); }
+function fecharModalReciboReceber() {
+  const modal = document.getElementById('modalReciboReceber');
+  if (modal) modal.style.display = 'none';
 }
-
-async function excluirLote() {
-    const ids = selecionados();
-    if (!ids.length) { alert('Selecione ao menos um lançamento.'); return; }
-    if (!confirm(`Excluir ${ids.length} lançamento(s)?`)) return;
-    try {
-        const batch = db.batch();
-        ids.forEach(id => batch.delete(db.collection('lancamentos').doc(id)));
-        await batch.commit();
-        await loadLaunches();
-    } catch (e) { alert('Erro: ' + e.message); }
-}
-
-async function gerarEmLote() {
-    const ids = selecionados();
-    if (!ids.length) { alert('Selecione ao menos um lançamento.'); return; }
-    const n = parseInt(prompt('Número de parcelas para cada selecionado:', '2'));
-    if (!n || n < 1) return;
-    try {
-        const batch = db.batch();
-        ids.forEach(id => {
-            const l = cacheLancamentos.find(x => x.id === id);
-            if (!l) return;
-            const parcelas = gerarParcelas(l.valor, new Date(l.dtVencimento || Date.now()), n);
-            parcelas.forEach(p => {
-                const ref = db.collection('lancamentos').doc();
-                batch.set(ref, {
-                    ...l,
-                    valor: p.valor,
-                    dtVencimento: p.vencimento,
-                    parcela: `${p.numero}/${p.total}`,
-                    parcelaTotal: p.total,
-                    criadoEm: new Date().toISOString()
-                });
-            });
-            batch.delete(db.collection('lancamentos').doc(id));
-        });
-        await batch.commit();
-        await loadLaunches();
-    } catch (e) { alert('Erro: ' + e.message); }
-}
-
-// ===== Boleto (linha digitável simulada) =====
-function gerarBoleto(id) {
-    const l = cacheLancamentos.find(x => x.id === id);
-    if (!l) return;
-    const linha = '34191.' + Math.floor(Math.random() * 90000 + 10000) + ' ' +
-        Math.floor(Math.random() * 90000 + 10000) + ' ' +
-        Math.floor(Math.random() * 90000 + 10000) + ' ' +
-        Math.floor(Math.random() * 90000 + 10000) + ' ' +
-        Math.floor(Math.random() * 90000 + 10000) + ' ' +
-        Math.floor(Math.random() * 90000 + 10000);
-    const win = window.open('', '_blank');
-    const cli = escapeHtml(l.fornecedorCliente || '—');
-const doc = escapeHtml(l.nrDocumento || l.id);
-const venc = escapeHtml(formatDate(l.dtVencimento));
-win.document.write(`<html><head><title>Boleto - ${cli}</title></head>
-<body style="font-family:Arial;padding:30px;">
-<h2>Boleto (Banco do Brasil)</h2>
-<p><strong>Cliente:</strong> ${cli}</p>
-<p><strong>Documento:</strong> ${doc}</p>
-<p><strong>Vencimento:</strong> ${venc}</p>
-<p><strong>Valor:</strong> ${formatCurrency(l.valor)}</p>
-<p style="letter-spacing:2px;font-size:16px;border:1px dashed #000;padding:12px;display:inline-block;">${linha}</p>
-<p><small>Documento gerado para teste — integração com boleto real pendente.</small></p>
-</body></html>`);
-    win.document.close();
-}
-
-// ===== Recibo =====
-function gerarRecibo(id) {
-    const l = cacheLancamentos.find(x => x.id === id);
-    if (!l) return;
-    const win = window.open('', '_blank');
-    const forn = escapeHtml(l.fornecedorCliente || '—');
-const det = escapeHtml(l.detalhes || '—');
-const doc = escapeHtml(l.nrDocumento || l.id);
-const venc = escapeHtml(formatDate(l.dtVencimento));
-win.document.write(`<html><head><title>Recibo - ${forn}</title></head>
-<body style="font-family:Arial;padding:40px;max-width:600px;margin:auto;">
-<h2 style="text-align:center;">RECIBO</h2>
-<p>Recebemos de <strong>${forn}</strong> a importância de
-<strong style="font-size:18px;">${formatCurrency(l.vlrPago || l.valor)}</strong>
-referente a <strong>${det}</strong>.</p>
-<p>Documento nº ${doc} — Vencimento ${venc}.</p>
-<p style="margin-top:60px;text-align:center;">______________________________<br>LevvFinn</p>
-<p style="margin-top:30px;font-size:12px;color:#666;">Emitido em ${formatDate(new Date())}.</p>
-</body></html>`);
-    win.document.close();
-}
-
-window.editReceive = (id) => abrirModal(id);
-window.deleteReceive = (id) => excluirUm(id);

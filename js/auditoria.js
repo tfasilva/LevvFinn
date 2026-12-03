@@ -1,50 +1,95 @@
-// LevvFinn - Auditoria (relatório de alterações)
-import { auth, db } from './auth.js';
-import { formatDate } from './utils.js';
+// LevvFinn - Auditoria v2
+import { auth, db, isRootUser } from './auth.js';
+import { fetchCollectionScoped } from './firestore-helper.js';
+import { formatDate, toISODate, escapeHtml } from './utils.js';
 
 let registros = [];
 
 document.addEventListener('DOMContentLoaded', () => {
-    if (!localStorage.getItem('userUid')) { window.location.href = 'index.html'; return; }
-    document.getElementById('btnExport')?.addEventListener('click', exportar);
-    load();
+  if (!localStorage.getItem('userUid')) {
+    window.location.href = 'index.html';
+    return;
+  }
+  document.getElementById('btnExport')?.addEventListener('click', exportar);
+  loadAuditoria();
 });
 
-async function load() {
-    const body = document.getElementById('auditoriaBody');
-    try {
-        const snap = await db.collection('auditoria').orderBy('criadoEm', 'desc').limit(200).get();
-        registros = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        render();
-    } catch (e) {
-        body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--error-color);">Erro ao carregar (ou sem permissão)</td></tr>';
+async function loadAuditoria() {
+  const body = document.getElementById('auditoriaBody');
+  try {
+    registros = await fetchCollectionScoped('auditoria', {
+      sortFn: (a, b) => new Date(b.dataHora || b.criadoEm || 0) - new Date(a.dataHora || a.criadoEm || 0)
+    });
+    renderAuditoria();
+  } catch (e) {
+    console.error('Erro ao carregar auditoria:', e);
+    if (body) {
+      body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--error-color);">Erro ao carregar (ou sem permissão)</td></tr>';
     }
+  }
 }
 
-function render() {
-    const body = document.getElementById('auditoriaBody');
-    if (!registros.length) { body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum registro</td></tr>'; return; }
-    const cores = { create: 'status-pago', update: 'status-previsao', delete: 'status-vencido', baixa: 'status-baixado' };
-    body.innerHTML = registros.map(r => `<tr>
-        <td>${formatDate(r.criadoEm)} ${new Date(r.criadoEm).toLocaleTimeString('pt-BR')}</td>
-        <td>${r.email || r.uid || '—'}</td>
-        <td><span class="status-badge ${cores[r.acao] || 'status-baixado'}">${r.acao || '—'}</span></td>
-        <td>${r.entidade || '—'}</td>
-        <td>${r.documentoId || '—'}</td>
-        <td>${r.detalhes || '—'}</td>
-    </tr>`).join('');
+function renderAuditoria() {
+  const body = document.getElementById('auditoriaBody');
+  if (!body) return;
+  if (!registros.length) {
+    body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum registro</td></tr>';
+    return;
+  }
+  const cores = {
+    create: 'status-pago',
+    update: 'status-pendente',
+    delete: 'status-vencido',
+    baixa: 'status-pago'
+  };
+
+  body.innerHTML = registros.map(r => {
+    const dtRaw = r.dataHora || r.criadoEm || '';
+    const dObj = dtRaw ? new Date(dtRaw) : null;
+    const horaStr = dObj && !Number.isNaN(dObj.getTime()) ? dObj.toLocaleTimeString('pt-BR') : '';
+    const detStr = typeof r.detalhes === 'object' && r.detalhes !== null
+      ? JSON.stringify(r.detalhes)
+      : String(r.detalhes || '—');
+    const acaoLower = String(r.acao || '').toLowerCase();
+    const badgeClass = Object.keys(cores).find(k => acaoLower.includes(k));
+
+    return `
+      <tr>
+        <td>${formatDate(dtRaw)} ${escapeHtml(horaStr)}</td>
+        <td>${escapeHtml(r.email || r.uid || '—')}</td>
+        <td><span class="status-badge ${badgeClass ? cores[badgeClass] : 'status-pendente'}">${escapeHtml(r.acao || '—')}</span></td>
+        <td>${escapeHtml(r.entidade || r.empresaId || '—')}</td>
+        <td>${escapeHtml(r.documentoId || r.id || '—')}</td>
+        <td>${escapeHtml(detStr)}</td>
+      </tr>
+    `;
+  }).join('');
 }
 
 function exportar() {
-    if (!registros.length) { alert('Nada para exportar.'); return; }
-    const header = ['Data', 'Usuário', 'Ação', 'Entidade', 'Documento', 'Detalhes'];
-    const lines = [header.join(';')];
-    registros.forEach(r => lines.push([
-        formatDate(r.criadoEm), r.email || r.uid || '', r.acao || '', r.entidade || '', r.documentoId || '',
-        (r.detalhes || '').replace(/;/g, ',')
-    ].join(';')));
-    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'auditoria.csv'; a.click();
-    URL.revokeObjectURL(a.href);
+  if (!registros.length) {
+    alert('Nada para exportar.');
+    return;
+  }
+  const header = ['Data', 'Usuário', 'Ação', 'Entidade', 'Documento', 'Detalhes'];
+  const lines = [header.join(';')];
+  registros.forEach(r => {
+    const detStr = typeof r.detalhes === 'object' && r.detalhes !== null
+      ? JSON.stringify(r.detalhes)
+      : String(r.detalhes || '');
+    lines.push([
+      formatDate(r.dataHora || r.criadoEm),
+      r.email || r.uid || '',
+      r.acao || '',
+      r.entidade || r.empresaId || '',
+      r.documentoId || r.id || '',
+      detStr.replace(/;/g, ',')
+    ].join(';'));
+  });
+  const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `auditoria-${toISODate(new Date())}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
 }

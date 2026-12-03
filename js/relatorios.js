@@ -1,9 +1,11 @@
 // LevvFinn - Relatórios (geração + exportação Excel/CSV/PDF)
 import { auth, db } from './auth.js';
-import { formatCurrency, formatDate } from './utils.js';
+import { fetchCollectionScoped, isReceitaTipo } from './firestore-helper.js';
+import { formatCurrency, formatDate, escapeHtml } from './utils.js';
 
-let dadosAtuais = [];   // linhas do relatório atual
+let dadosAtuais = [];
 let tipoAtual = '';
+let cacheContasRel = [];
 
 document.addEventListener('DOMContentLoaded', () => {
     const userUid = localStorage.getItem('userUid');
@@ -52,58 +54,93 @@ function updateDescription() {
 }
 
 async function generateReport() {
-    const type = document.getElementById('reportType')?.value || 'extrato-mensal';
-    const period = parseInt(document.getElementById('reportPeriod')?.value || '30');
-    const loader = document.getElementById('reportsLoader');
-    const content = document.getElementById('reportsContent');
-    if (loader) loader.style.display = 'block';
-    if (content) content.style.display = 'none';
+  const type = document.getElementById('reportType')?.value || 'extrato-mensal';
+  const period = parseInt(document.getElementById('reportPeriod')?.value || '30', 10);
+  const loader = document.getElementById('reportsLoader');
+  const content = document.getElementById('reportsContent');
+  if (loader) loader.style.display = 'block';
+  if (content) content.style.display = 'none';
 
-    tipoAtual = type;
-    try {
-        const snap = await db.collection('lancamentos')
-            .where('uid', '==', localStorage.getItem('userUid')).get();
+  tipoAtual = type;
 
-        const hoje = new Date();
-        const inicio = new Date(); inicio.setDate(hoje.getDate() - period);
-        const rows = [];
-        snap.forEach(d => {
-            const x = d.data();
-            const dt = x.dtVencimento || x.dtLancamento || x.criadoEm;
-            if (dt && new Date(dt) >= inicio) rows.push(x);
+  try {
+    const [lancs, contas] = await Promise.all([
+      fetchCollectionScoped('lancamentos'),
+      fetchCollectionScoped('contas')
+    ]);
+
+    cacheContasRel = contas;
+    const inicio = new Date();
+    inicio.setDate(inicio.getDate() - period);
+
+    const rows = lancs.filter(x => {
+      const dt = x.dtVencimento || x.dtLancamento || x.criadoEm;
+      return !dt || new Date(dt) >= inicio;
+    });
+
+    dadosAtuais = rows;
+    let html = '';
+
+    switch (type) {
+      case 'extrato-mensal':
+      case 'extrato-periodo':
+      case 'fluxo-caixa':
+      case 'diario-de-caixa': {
+        let r = 0, p = 0;
+        rows.forEach(x => {
+          const v = Number(x.valor) || 0;
+          if (isReceitaTipo(x.tipo)) r += v;
+          else p += v;
         });
-
-        dadosAtuais = rows;
-        let html = '';
-
-        switch (type) {
-            case 'extrato-mensal':
-            case 'extrato-periodo': {
-                let r = 0, p = 0;
-                rows.forEach(x => { const v = Number(x.valor) || 0; (x.tipo === 'receita' || x.tipo === 'entrada') ? r += v : p += v; });
-                html = `<h2>Extrato</h2><p>Receitas: <strong>${formatCurrency(r)}</strong></p><p>Pagamentos: <strong>${formatCurrency(p)}</strong></p><p>Saldo: <strong>${formatCurrency(r - p)}</strong></p>`;
-                break;
-            }
-            case 'posicao-bancaria': {
-                let b = 0;
-                rows.forEach(x => { const v = Number(x.valor) || 0; b += (x.tipo === 'receita' || x.tipo === 'entrada') ? v : -v; });
-                html = `<h2>Posição Bancária</h2><p style="font-size:24px;color:var(--primary-color);">${formatCurrency(b)}</p>`;
-                break;
-            }
-            case 'dre': html = generateDRE(rows); break;
-            case 'movimentacao-bancaria': html = generateBankMovement(rows); break;
-            case 'listagem-cliente': html = generateClientList(rows); break;
-            case 'listagem-fornecedor': html = generateSupplierList(rows); break;
-            default: html = `<h2>Fluxo de Caixa / Diário</h2>${tableFromRows(rows)}`;
-        }
-
-        if (loader) loader.style.display = 'none';
-        if (content) { content.innerHTML = html; content.style.display = 'block'; }
-    } catch (e) {
-        console.error(e);
-        if (loader) loader.style.display = 'none';
-        showMsg('Erro ao gerar: ' + e.message, 'error');
+        html = `
+          <h2>${escapeHtml(type)}</h2>
+          <p>Entradas / Receitas: <strong>${formatCurrency(r)}</strong></p>
+          <p>Saídas / Despesas: <strong>${formatCurrency(p)}</strong></p>
+          <p>Saldo: <strong>${formatCurrency(r - p)}</strong></p>
+          ${tableFromRows(rows)}
+        `;
+        break;
+      }
+      case 'posicao-bancaria': {
+        html = generatePosicaoBancaria(rows);
+        break;
+      }
+      case 'dre': {
+        html = generateDRE(rows);
+        break;
+      }
+      case 'movimentacao-bancaria': {
+        html = generateBankMovement(rows);
+        break;
+      }
+      default: {
+        html = `<h2>${escapeHtml(type)}</h2>${tableFromRows(rows)}`;
+        break;
+      }
     }
+
+    if (content) {
+      content.innerHTML = html;
+      content.style.display = 'block';
+    }
+  } catch (err) {
+    console.error('Erro ao gerar relatório:', err);
+    if (content) {
+      content.innerHTML = '<p style="color:var(--error-color);">Erro ao gerar relatório.</p>';
+      content.style.display = 'block';
+    }
+  } finally {
+    if (loader) loader.style.display = 'none';
+  }
+}
+
+function generatePosicaoBancaria(rows) {
+  let saldo = 0;
+  rows.forEach(x => {
+    const v = Number(x.valor) || 0;
+    saldo += isReceitaTipo(x.tipo) ? v : -v;
+  });
+  return `<h2>Posição Bancária</h2><p style="font-size:24px;color:var(--primary-color);">${formatCurrency(saldo)}</p>`;
 }
 
 function tableFromRows(rows) {

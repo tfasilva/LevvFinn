@@ -1,130 +1,315 @@
-// LevvFinn - Painel do Root (empresas, armazenamento)
-import { auth, db } from './auth.js';
-import { formatDate, maskCNPJ, validateEmail, validateCNPJ, escapeHtml } from './utils.js';
+// LevvFinn - Painel do Root v2 (empresas, armazenamento e auditoria)
+import { auth, db, isRootUser, syncUserSessionContext } from './auth.js';
+import { fetchCollectionScoped } from './firestore-helper.js';
+import {
+  formatDate,
+  maskCNPJ,
+  validateEmail,
+  validateCNPJ,
+  escapeHtml,
+  registrarAuditoria
+} from './utils.js';
 
-const ROOT_EMAIL = 'tfasilva92@gmail.com';
 const DEFAULT_LIMIT_MB = 1024;
+const BYTES_PER_MB = 1024 * 1024;
 
 let cacheEmpresas = [];
 let cacheDocs = [];
+let usageByEmpresa = new Map();
+let isSaving = false;
 
 document.addEventListener('DOMContentLoaded', () => {
-    const email = localStorage.getItem('userEmail');
-    if (email !== ROOT_EMAIL) { alert('Acesso restrito ao root.'); window.location.href = 'dashboard.html'; return; }
-    if (!localStorage.getItem('userUid')) { window.location.href = 'index.html'; return; }
-    initEventListeners();
-    loadEmpresas();
+  initRootPanel();
 });
 
-function initEventListeners() {
-    document.getElementById('btnNovaEmpresa')?.addEventListener('click', () => abrirModal());
-    document.getElementById('modalClose')?.addEventListener('click', fecharModal);
-    document.getElementById('btnCancelar')?.addEventListener('click', fecharModal);
-    document.getElementById('formEmpresa')?.addEventListener('submit', salvarEmpresa);
+async function initRootPanel() {
+  const uid = localStorage.getItem('userUid');
+  if (!uid) {
+    window.location.href = 'index.html';
+    return;
+  }
 
-    const cnpj = document.getElementById('eCnpj');
-    cnpj?.addEventListener('input', () => cnpj.value = maskCNPJ(cnpj.value));
+  try {
+    if (auth?.currentUser) {
+      await syncUserSessionContext(auth.currentUser);
+    }
+  } catch (err) {
+    console.warn('Falha ao sincronizar contexto da sessão root:', err);
+  }
+
+  if (!isRootUser()) {
+    alert('Acesso restrito ao root.');
+    window.location.href = 'dashboard.html';
+    return;
+  }
+
+  bindEvents();
+  await loadEmpresas();
+}
+
+function bindEvents() {
+  const btnNova = document.getElementById('btnNovaEmpresa');
+  const btnClose = document.getElementById('modalClose');
+  const btnCancelar = document.getElementById('btnCancelar');
+  const formEmpresa = document.getElementById('formEmpresa');
+  const cnpjInput = document.getElementById('eCnpj');
+  const modal = document.getElementById('modalEmpresa');
+
+  btnNova?.addEventListener('click', () => abrirModal());
+  btnClose?.addEventListener('click', fecharModal);
+  btnCancelar?.addEventListener('click', fecharModal);
+  formEmpresa?.addEventListener('submit', salvarEmpresa);
+
+  cnpjInput?.addEventListener('input', () => {
+    cnpjInput.value = maskCNPJ(cnpjInput.value);
+  });
+
+  modal?.addEventListener('click', (event) => {
+    if (event.target === modal) fecharModal();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && modal?.style.display === 'flex') {
+      fecharModal();
+    }
+  });
 }
 
 function fmtSize(bytes) {
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
-    if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB';
-    return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+  const safeBytes = Math.max(0, Number(bytes) || 0);
+  if (safeBytes < 1024) return `${safeBytes} B`;
+  if (safeBytes < BYTES_PER_MB) return `${(safeBytes / 1024).toFixed(0)} KB`;
+  if (safeBytes < BYTES_PER_MB * 1024) return `${(safeBytes / BYTES_PER_MB).toFixed(1)} MB`;
+  return `${(safeBytes / (BYTES_PER_MB * 1024)).toFixed(2)} GB`;
+}
+
+function computeStorageMap(docs) {
+  const map = new Map();
+  for (const doc of docs) {
+    const empresaId = doc?.empresaId;
+    if (!empresaId) continue;
+    const size = Number(doc?.tamanho ?? doc?.size ?? doc?.tamanhoBytes ?? 0) || 0;
+    map.set(empresaId, (map.get(empresaId) || 0) + size);
+  }
+  return map;
 }
 
 async function loadEmpresas() {
-    try {
-        const uid = localStorage.getItem('userUid');
-        const [es, ds] = await Promise.all([
-            db.collection('empresas').where('criadoPorRoot', '==', uid).get(),
-            db.collection('documentos').limit(500).get()
-        ]);
-        cacheEmpresas = es.docs.map(d => ({ id: d.id, ...d.data() }));
-        cacheDocs = ds.docs.map(d => ({ id: d.id, ...d.data() }));
-        render();
-    } catch (e) {
-        console.error(e);
-        document.getElementById('empresasBody').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--error-color);">Erro ao carregar</td></tr>';
+  const body = document.getElementById('empresasBody');
+  if (body) {
+    body.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-medium);">Carregando empresas...</td></tr>';
+  }
+
+  try {
+    const [empresas, docs] = await Promise.all([
+      fetchCollectionScoped('empresas', {
+        sortFn: (a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR')
+      }),
+      fetchCollectionScoped('documentos')
+    ]);
+
+    cacheEmpresas = empresas;
+    cacheDocs = docs;
+    usageByEmpresa = computeStorageMap(cacheDocs);
+    render();
+  } catch (err) {
+    console.error('Erro ao carregar empresas no painel root:', err);
+    if (body) {
+      body.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--error-color);">Erro ao carregar empresas.</td></tr>';
     }
+  }
 }
 
 function render() {
-    const body = document.getElementById('empresasBody');
-    document.getElementById('qtdEmpresas').textContent = cacheEmpresas.length;
+  const body = document.getElementById('empresasBody');
+  const qtdEl = document.getElementById('qtdEmpresas');
+  const totalStorageEl = document.getElementById('storageTotal');
 
-    let totalBytes = 0;
-    const rows = cacheEmpresas.map(e => {
-        const used = cacheDocs.filter(d => d.empresaId === e.id).reduce((s, d) => s + (Number(d.tamanho) || 0), 0);
-        totalBytes += used;
-        const limitBytes = (Number(e.limiteArmazenamentoMB) || DEFAULT_LIMIT_MB) * 1024 * 1024;
-        const pct = Math.min(100, limitBytes ? (used / limitBytes) * 100 : 0);
-        const cor = pct > 90 ? 'var(--error-color)' : pct > 70 ? 'var(--warning-color)' : 'var(--secondary-color)';
-        return `<tr>
-            <td>${escapeHtml(e.nome) || '—'}</td>
-            <td>${escapeHtml(e.adminEmail) || '—'}</td>
-            <td>${formatDate(e.criadoEm)}</td>
-            <td>
-                <div>${fmtSize(used)} / ${fmtSize(limitBytes)}</div>
-                <div class="password-strength" style="margin-top:6px;"><div class="password-strength-bar" style="width:${pct}%;background:${cor};"></div></div>
-            </td>
-            <td>
-                <button class="action-btn editar" data-a="edit" data-id="${e.id}" title="Editar">✎</button>
-                <button class="action-btn excluir" data-a="del" data-id="${e.id}" title="Excluir">✕</button>
-            </td>
-        </tr>`;
-    }).join('');
-    document.getElementById('storageTotal').textContent = fmtSize(totalBytes);
-    body.innerHTML = rows || '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhuma empresa cadastrada</td></tr>';
+  if (qtdEl) {
+    qtdEl.textContent = String(cacheEmpresas.length);
+  }
 
-    body.querySelectorAll('.action-btn').forEach(b => b.addEventListener('click', () => {
-        if (b.dataset.a === 'edit') abrirModal(b.dataset.id); else excluir(b.dataset.id);
-    }));
+  let totalBytes = 0;
+
+  const rowsHtml = cacheEmpresas.map((empresa) => {
+    const usedBytes = usageByEmpresa.get(empresa.id) || 0;
+    totalBytes += usedBytes;
+
+    const limitMb = Math.max(1, Number(empresa.limiteArmazenamentoMB) || DEFAULT_LIMIT_MB);
+    const limitBytes = limitMb * BYTES_PER_MB;
+    const pct = Math.min(100, limitBytes > 0 ? (usedBytes / limitBytes) * 100 : 0);
+
+    const barColor =
+      pct > 90
+        ? 'var(--error-color)'
+        : pct > 70
+          ? 'var(--warning-color)'
+          : 'var(--secondary-color)';
+
+    const nomeSeguro = escapeHtml(empresa.nome || '—');
+    const adminSeguro = escapeHtml(empresa.adminEmail || '—');
+    const cnpjFormatado = empresa.cnpj ? escapeHtml(maskCNPJ(empresa.cnpj)) : '';
+    const criadoEmFmt = empresa.criadoEm ? escapeHtml(formatDate(empresa.criadoEm)) : '—';
+    const idSeguro = escapeHtml(empresa.id);
+
+    return `
+      <tr>
+        <td>
+          <div><strong>${nomeSeguro}</strong></div>
+          ${cnpjFormatado ? `<div style="font-size:0.82rem;color:var(--text-medium);">${cnpjFormatado}</div>` : ''}
+        </td>
+        <td>${adminSeguro}</td>
+        <td>${criadoEmFmt}</td>
+        <td>
+          <div>${fmtSize(usedBytes)} / ${fmtSize(limitBytes)} (${pct.toFixed(1)}%)</div>
+          <div class="password-strength" style="margin-top:6px;">
+            <div class="password-strength-bar" style="width:${pct.toFixed(1)}%;background:${barColor};"></div>
+          </div>
+        </td>
+        <td>
+          <button type="button" class="action-btn editar" data-action="edit" data-id="${idSeguro}" title="Editar empresa">✎</button>
+          <button type="button" class="action-btn excluir" data-action="del" data-id="${idSeguro}" title="Excluir empresa">✕</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  if (totalStorageEl) {
+    totalStorageEl.textContent = fmtSize(totalBytes);
+  }
+
+  if (!body) return;
+
+  body.innerHTML =
+    rowsHtml ||
+    '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhuma empresa cadastrada.</td></tr>';
+
+  body.querySelectorAll('.action-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const { action, id } = btn.dataset;
+      if (!id) return;
+      if (action === 'edit') abrirModal(id);
+      if (action === 'del') excluirEmpresa(id);
+    });
+  });
 }
 
-function abrirModal(id) {
-    document.getElementById('formEmpresa').reset();
-    document.getElementById('empresaId').value = id || '';
-    document.getElementById('eLimite').value = DEFAULT_LIMIT_MB;
-    if (id) {
-        const e = cacheEmpresas.find(x => x.id === id);
-        if (e) {
-            document.getElementById('eNome').value = e.nome || '';
-            document.getElementById('eCnpj').value = e.cnpj || '';
-            document.getElementById('eAdmin').value = e.adminEmail || '';
-            document.getElementById('eLimite').value = e.limiteArmazenamentoMB || DEFAULT_LIMIT_MB;
-        }
+function abrirModal(id = '') {
+  const form = document.getElementById('formEmpresa');
+  const modal = document.getElementById('modalEmpresa');
+  if (!form || !modal) return;
+
+  form.reset();
+  document.getElementById('empresaId').value = id || '';
+  document.getElementById('eLimite').value = String(DEFAULT_LIMIT_MB);
+
+  if (id) {
+    const empresa = cacheEmpresas.find((item) => item.id === id);
+    if (empresa) {
+      document.getElementById('eNome').value = empresa.nome || '';
+      document.getElementById('eCnpj').value = empresa.cnpj ? maskCNPJ(empresa.cnpj) : '';
+      document.getElementById('eAdmin').value = empresa.adminEmail || '';
+      document.getElementById('eLimite').value = String(empresa.limiteArmazenamentoMB || DEFAULT_LIMIT_MB);
     }
-    document.getElementById('modalEmpresa').style.display = 'flex';
-}
-function fecharModal() { document.getElementById('modalEmpresa').style.display = 'none'; }
+  }
 
-async function salvarEmpresa(e) {
-    e.preventDefault();
-    const id = document.getElementById('empresaId').value;
-    const adminEmail = document.getElementById('eAdmin').value.trim();
-    const cnpj = document.getElementById('eCnpj').value.replace(/\D/g, '');
-    if (!validateEmail(adminEmail)) { alert('E-mail do administrador inválido.'); return; }
-    if (cnpj && !validateCNPJ(cnpj)) { alert('CNPJ inválido.'); return; }
-
-    const data = {
-        nome: document.getElementById('eNome').value.trim(),
-        cnpj: cnpj,
-        adminEmail: adminEmail,
-        limiteArmazenamentoMB: parseInt(document.getElementById('eLimite').value) || DEFAULT_LIMIT_MB,
-        criadoPorRoot: localStorage.getItem('userUid'),
-        atualizadoEm: new Date().toISOString()
-    };
-    try {
-        if (id) await db.collection('empresas').doc(id).set(data, { merge: true });
-        else await db.collection('empresas').add({ ...data, criadoEm: new Date().toISOString() });
-        fecharModal();
-        await loadEmpresas();
-    } catch (err) { alert('Erro: ' + err.message); }
+  modal.style.display = 'flex';
+  document.getElementById('eNome')?.focus();
 }
 
-async function excluir(id) {
-    if (!confirm('Excluir esta empresa?')) return;
-    try { await db.collection('empresas').doc(id).delete(); await loadEmpresas(); }
-    catch (e) { alert('Erro: ' + e.message); }
+function fecharModal() {
+  const modal = document.getElementById('modalEmpresa');
+  if (modal) modal.style.display = 'none';
+}
+
+async function salvarEmpresa(event) {
+  event.preventDefault();
+  if (isSaving || !isRootUser()) return;
+
+  const id = document.getElementById('empresaId')?.value.trim() || '';
+  const nome = document.getElementById('eNome')?.value.trim() || '';
+  const adminEmail = document.getElementById('eAdmin')?.value.trim().toLowerCase() || '';
+  const cnpjLimpo = (document.getElementById('eCnpj')?.value || '').replace(/\D/g, '');
+  const limiteRaw = parseInt(document.getElementById('eLimite')?.value, 10);
+  const limiteArmazenamentoMB = Number.isFinite(limiteRaw) && limiteRaw > 0 ? limiteRaw : DEFAULT_LIMIT_MB;
+
+  if (!nome || nome.length < 2) {
+    alert('Informe o nome da empresa (mínimo de 2 caracteres).');
+    return;
+  }
+
+  if (!validateEmail(adminEmail)) {
+    alert('E-mail do administrador inválido.');
+    return;
+  }
+
+  if (cnpjLimpo && !validateCNPJ(cnpjLimpo)) {
+    alert('CNPJ inválido.');
+    return;
+  }
+
+  const nowIso = new Date().toISOString();
+  const rootUid = localStorage.getItem('userUid') || auth?.currentUser?.uid || '';
+  const existente = id ? cacheEmpresas.find((item) => item.id === id) : null;
+
+  const payload = {
+    nome,
+    cnpj: cnpjLimpo,
+    adminEmail,
+    limiteArmazenamentoMB,
+    criadoPorRoot: existente?.criadoPorRoot || rootUid,
+    atualizadoEm: nowIso
+  };
+
+  isSaving = true;
+  try {
+    let targetId = id;
+    if (id) {
+      await db.collection('empresas').doc(id).set(payload, { merge: true });
+    } else {
+      const ref = await db.collection('empresas').add({
+        ...payload,
+        criadoEm: nowIso
+      });
+      targetId = ref.id;
+    }
+
+    await registrarAuditoria('root_salvar_empresa', { empresaId: targetId, nome, adminEmail, limiteArmazenamentoMB });
+
+    fecharModal();
+    await loadEmpresas();
+  } catch (err) {
+    console.error('Erro ao salvar empresa:', err);
+    alert(`Erro ao salvar empresa: ${err.message || err}`);
+  } finally {
+    isSaving = false;
+  }
+}
+
+async function excluirEmpresa(id) {
+  if (!isRootUser()) return;
+
+  const empresa = cacheEmpresas.find((item) => item.id === id);
+  const nomeEmpresa = empresa?.nome || id;
+  const qtdDocsVinculados = cacheDocs.filter((d) => d.empresaId === id).length;
+
+  const avisoExtra =
+    qtdDocsVinculados > 0
+      ? `\nAtenção: existem ${qtdDocsVinculados} documento(s) associados a esta empresa.`
+      : '';
+
+  if (!confirm(`Deseja realmente excluir a empresa "${nomeEmpresa}"?${avisoExtra}`)) {
+    return;
+  }
+
+  try {
+    await db.collection('empresas').doc(id).delete();
+
+    await registrarAuditoria('root_excluir_empresa', { empresaId: id, nome: nomeEmpresa });
+
+    await loadEmpresas();
+  } catch (err) {
+    console.error('Erro ao excluir empresa:', err);
+    alert(`Erro ao excluir empresa: ${err.message || err}`);
+  }
 }

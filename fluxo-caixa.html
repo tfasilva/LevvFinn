@@ -27,7 +27,10 @@
                     <li><a href="fluxo-caixa.html" class="nav-item active"><span>Fluxo de Caixa</span></a></li>
                     <li><a href="relatorios.html" class="nav-item"><span>Relatórios</span></a></li>
                     <li><a href="documentos.html" class="nav-item"><span>Documentos</span></a></li>
-                    <li><a href="gestao.html" class="nav-item"><span>Gestão</span></a></li><li><a href="contas.html" class="nav-item"><span>Contas</span></a></li><li><a href="usuarios.html" class="nav-item"><span>Usuários</span></a></li><li><a href="root.html" class="nav-item"><span>Painel Root</span></a></li><li><a href="auditoria.html" class="nav-item"><span>Auditoria</span></a></li><li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
+                    <li><a href="gestao.html" class="nav-item"><span>Gestão</span></a></li>
+                    <li><a href="contas.html" class="nav-item"><span>Contas</span></a></li>
+                    <li><a href="usuarios.html" class="nav-item"><span>Usuários</span></a></li>
+                    <li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
                 </ul>
             </nav>
         </aside>
@@ -35,113 +38,47 @@
             <header class="header">
                 <div class="header-left">
                     <h1>Fluxo de Caixa</h1>
-                    <p>Manutenção de entradas e saídas</p>
+                    <p>Entradas e saídas</p>
                 </div>
                 <div class="header-right">
-                    <button class="btn-primary" id="btnNovo" style="width:auto;padding:10px 18px;">+ Nova Movimentação</button>
+                    <button class="btn-secondary" id="btnExportarFluxoCSV">Exportar CSV</button>
                 </div>
             </header>
 
             <section class="kpi-cards" style="margin-bottom:24px;">
                 <div class="kpi-grid">
-                    <div class="kpi-card"><div class="kpi-header"><span>Entradas</span></div><div class="kpi-setup" id="totalEntradas" style="color:var(--secondary-color);">R$ 0,00</div></div>
-                    <div class="kpi-card"><div class="kpi-header"><span>Saídas</span></div><div class="kpi-setup" id="totalSaidas" style="color:var(--error-color);">R$ 0,00</div></div>
-                    <div class="kpi-card"><div class="kpi-header"><span>Saldo</span></div><div class="kpi-setup" id="saldoTotal" style="color:var(--primary-color);">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-header"><span>Entradas</span></div><div class="kpi-setup" id="fluxoEntradasTotal">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-header"><span>Saídas</span></div><div class="kpi-setup" id="fluxoSaidasTotal">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-header"><span>Saldo Período</span></div><div class="kpi-setup" id="fluxoSaldoPeriodo">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-header"><span>Saldo Acumulado</span></div><div class="kpi-setup" id="fluxoSaldoAcumulado">R$ 0,00</div></div>
                 </div>
             </section>
 
             <section class="content-section">
                 <div class="toolbar">
-                    <select id="flowTypeFilter" class="period-selector">
-                        <option value="all">Todos os tipos</option>
-                        <option value="entrada">Entradas</option>
-                        <option value="saida">Saídas</option>
+                    <input type="date" id="fluxoDataInicio" class="period-selector">
+                    <input type="date" id="fluxoDataFim" class="period-selector">
+                    <select id="fluxoContaFilter" class="period-selector"></select>
+                    <select id="fluxoTipoFilter" class="period-selector">
+                        <option value="all">Todos</option>
+                        <option value="receita">Entradas</option>
+                        <option value="despesa">Saídas</option>
                     </select>
-                    <input type="date" id="flowPeriodFilter" class="period-selector" title="Filtrar por data">
+                    <input type="text" id="fluxoSearchFilter" class="period-selector" placeholder="Buscar..." style="flex:1;">
                 </div>
 
                 <div class="table-wrapper">
-                    <table class="data-table" id="caixaTable" style="min-width:900px;">
+                    <table class="data-table" style="min-width:900px;">
                         <thead>
                             <tr>
-                                <th>Data</th>
-                                <th>Tipo</th>
-                                <th>Categoria</th>
-                                <th>Descrição</th>
-                                <th>Valor</th>
-                                <th>Forma Pagamento</th>
-                                <th>Correntista</th>
-                                <th>Ações</th>
+                                <th>Data</th><th>Movimento</th><th>Descrição</th><th>Conta</th><th>Valor</th><th>Situação</th><th>Saldo</th>
                             </tr>
                         </thead>
-                        <tbody id="caixaTableBody">
-                            <tr><td colspan="8" style="text-align:center;padding:20px;color:var(--text-medium);">Carregando...</td></tr>
-                        </tbody>
+                        <tbody id="fluxoCaixaBody"></tbody>
                     </table>
                 </div>
-            <section class="content-section" style="margin-top:24px;">
-                <div class="section-header"><h2>Resumo Contábil</h2>
-                    <select id="resumoPeriodo" class="period-selector">
-                        <option value="7">Semana</option>
-                        <option value="30" selected>Mês</option>
-                        <option value="90">Trimestre</option>
-                        <option value="365">Ano</option>
-                    </select>
-                </div>
-                <div id="resumoContabil" style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;"></div>
             </section>
-    </div>
-
-    <div id="modalLancamento" class="modal" style="display:none;">
-        <div class="modal-box">
-            <div class="modal-header">
-                <h2 id="modalTitle">Nova Movimentação</h2>
-                <button class="modal-close" id="modalClose">×</button>
-            </div>
-            <form id="caixaForm">
-                <input type="hidden" id="docId">
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label for="tipo">Tipo *</label>
-                        <select id="tipo" required><option value="entrada">Entrada</option><option value="saida">Saída</option></select>
-                    </div>
-                    <div class="form-group">
-                        <label for="dtLancamento">Data *</label>
-                        <input type="date" id="dtLancamento" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="valor">Valor (R$) *</label>
-                        <input type="number" id="valor" step="0.01" min="0" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="categoria">Categoria</label>
-                        <input type="text" id="categoria" placeholder="Ex: Vendas, Salários">
-                    </div>
-                    <div class="form-group">
-                        <label for="descricao">Descrição *</label>
-                        <input type="text" id="descricao" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="formaPagamento">Forma de Pagamento</label>
-                        <select id="formaPagamento">
-                            <option value="dinheiro">Dinheiro</option>
-                            <option value="pix">Pix</option>
-                            <option value="cartao">Cartão</option>
-                            <option value="boleto">Boleto</option>
-                            <option value="transferencia">Transferência</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="correntista">Correntista</label>
-                        <input type="text" id="correntista">
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn-secondary" id="btnCancelar">Cancelar</button>
-                    <button type="submit" class="btn-primary">Salvar</button>
-                </div>
-            </form>
-        </div>
+        </main>
     </div>
 
     <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>

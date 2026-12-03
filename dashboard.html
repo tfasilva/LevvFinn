@@ -29,8 +29,6 @@
                     <li><a href="gestao.html" class="nav-item"><span>Gestão</span></a></li>
                     <li><a href="contas.html" class="nav-item"><span>Contas</span></a></li>
                     <li><a href="usuarios.html" class="nav-item"><span>Usuários</span></a></li>
-                    <li><a href="root.html" class="nav-item"><span>Painel Root</span></a></li>
-                    <li><a href="auditoria.html" class="nav-item"><span>Auditoria</span></a></li>
                     <li><a href="configuracao.html" class="nav-item"><span>Configurações</span></a></li>
                 </ul>
             </nav>
@@ -42,26 +40,29 @@
                     <p>Visão geral da gestão financeira</p>
                 </div>
                 <div class="header-right">
-                    <select id="periodSelect" class="period-selector">
-                        <option value="7">Últimos 7 dias</option>
-                        <option value="30" selected>Últimos 30 dias</option>
-                        <option value="90">Últimos 90 dias</option>
-                        <option value="365">Último ano</option>
+                    <select id="dashboardPeriodo" class="period-selector">
+                        <option value="7">7 dias</option>
+                        <option value="30" selected>30 dias</option>
+                        <option value="90">90 dias</option>
+                        <option value="365">1 ano</option>
                     </select>
-                    <button class="btn-secondary" id="btnRefresh">Atualizar</button>
                 </div>
             </header>
 
             <section class="kpi-cards">
-                <div class="kpi-grid" id="kpiGrid"></div>
+                <div class="kpi-grid">
+                    <div class="kpi-card"><div class="kpi-header"><span>Receitas</span></div><div class="kpi-setup" id="kpiReceitas">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-header"><span>Despesas</span></div><div class="kpi-setup" id="kpiDespesas">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-header"><span>Saldo Líquido</span></div><div class="kpi-setup" id="kpiSaldo">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-header"><span>Contas</span></div><div class="kpi-setup" id="kpiContas">0</div></div>
+                </div>
             </section>
 
             <section class="charts-section">
                 <div class="section-header"><h2>Indicadores</h2></div>
                 <div class="charts-grid">
-                    <div class="chart-card"><h3>Receitas x Pagamentos</h3><canvas id="chartReceitaPago" height="160"></canvas></div>
-                    <div class="chart-card"><h3>Fluxo de Caixa</h3><canvas id="chartFluxo" height="160"></canvas></div>
-                    <div class="chart-card"><h3>Situação dos Lançamentos</h3><canvas id="chartSituacao" height="160"></canvas></div>
+                    <div class="chart-card"><h3>Fluxo</h3><canvas id="graficoFluxo" height="160"></canvas></div>
+                    <div class="chart-card"><h3>Categorias</h3><canvas id="graficoCategorias" height="160"></canvas></div>
                 </div>
             </section>
 
@@ -69,18 +70,8 @@
                 <div class="section-header"><h2>Movimentações Recentes</h2></div>
                 <div class="table-wrapper">
                     <table class="data-table" style="min-width:700px;">
-                        <thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Fornecedor/Cliente</th><th>Empresa</th><th>Valor</th><th>Situação</th></tr></thead>
-                        <tbody id="movementsBody"></tbody>
-                    </table>
-                </div>
-            </section>
-
-            <section class="upcoming-payments" style="margin-top:40px;">
-                <div class="section-header"><h2>Próximos Vencimentos</h2></div>
-                <div class="table-wrapper">
-                    <table class="data-table" style="min-width:700px;">
-                        <thead><tr><th>Vencimento</th><th>Descrição</th><th>Fornecedor/Cliente</th><th>Empresa</th><th>Valor</th><th>Situação</th></tr></thead>
-                        <tbody id="upcomingBody"></tbody>
+                        <thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Conta</th><th>Valor</th></tr></thead>
+                        <tbody id="dashboardRecentesBody"></tbody>
                     </table>
                 </div>
             </section>

@@ -1,273 +1,186 @@
-// LevvFinn - Autenticação Firebase (compat)
-const firebaseConfig = {
-    apiKey: "AIzaSyCl9W5kt1t3avtpGwgCswpv2WahLF_MoZo",
-    authDomain: "levfin-gf.firebaseapp.com",
-    projectId: "levfin-gf",
-    storageBucket: "levfin-gf.firebasestorage.app",
-    messagingSenderId: "1000010661232",
-    appId: "1:1000010661232:web:d4e16fa096d4883a0863b5",
-    measurementId: "G-4ZH2SZSJPN"
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCl9W5kt1t3avtpGwgCswpv2WahLF_MoZo",
+  authDomain: "levfin-gf.firebaseapp.com",
+  projectId: "levfin-gf",
+  storageBucket: "levfin-gf.firebasestorage.app",
+  messagingSenderId: "1000010661232",
+  appId: "1:1000010661232:web:d4e16fa096d4883a0863b5",
+  measurementId: "G-4ZH2SZSJPN"
 };
 
-const app = firebase.initializeApp(firebaseConfig);
-export const auth = firebase.auth();
-export const db = firebase.firestore();
+// LevvFinn - Autenticação e Controle de Acesso v2 Unificado
 
-import { passwordStrength, validateEmail } from './utils.js';
+const ROOT_EMAILS = ['ppileco@gmail.com', 'tfasilva92@gmail.com'];
 
-// === FUNÇÕES DE AUTENTICAÇÃO ===
+export const DEFAULT_PERMISSIONS = {
+  dashboard: { ler: true },
+  pagar: { ler: true, criar: true, editar: true, excluir: true, baixar: true },
+  receber: { ler: true, criar: true, editar: true, excluir: true, baixar: true },
+  fluxo: { ler: true, exportar: true },
+  contas: { ler: true, criar: true, editar: true, conciliar: true },
+  documentos: { ler: true, criar: true, editar: true, excluir: true },
+  gestao: { ler: true, criar: true, editar: true, excluir: true },
+  relatorios: { ler: true, exportar: true },
+  usuarios: { ler: false, criar: false, editar: false, excluir: false },
+  configuracao: { ler: true, editar: false }
+};
 
-// Função de login - usa firebase global
-async function handleLogin(e) {
-    e.preventDefault();
-    
-    const email = document.getElementById('email').value.trim();
-    const senha = document.getElementById('senha').value;
-    
-    if (!email || !senha) {
-        showError('Por favor, preencha todos os campos');
-        return;
-    }
-    
-    try {
-        const userCredential = await auth.signInWithEmailAndPassword(email, senha);
-        const user = userCredential.user;
-        
-        // Armazenar informações do usuário
-        localStorage.setItem('userUid', user.uid);
-        localStorage.setItem('userEmail', user.email);
-        
-        // Verificar primeiro acesso e redirecionar
-        verificarPrimeiroAcesso();
-        
-    } catch (error) {
-        let errorMessage = 'Erro ao fazer login';
-        
-        switch (error.code) {
-            case 'auth/wrong-password':
-                errorMessage = 'Senha incorreta';
-                break;
-            case 'auth/user-not-found':
-                errorMessage = 'Usuário não encontrado';
-                break;
-            case 'auth/invalid-email':
-                errorMessage = 'E-mail inválido';
-                break;
-            case 'auth/too-many-requests':
-                errorMessage = 'Muitas tentativas. Tente novamente mais tarde';
-                break;
-            default:
-                errorMessage = error.message;
+const FULL_PERMISSIONS = {
+  dashboard: { ler: true },
+  pagar: { ler: true, criar: true, editar: true, excluir: true, baixar: true },
+  receber: { ler: true, criar: true, editar: true, excluir: true, baixar: true },
+  fluxo: { ler: true, exportar: true },
+  contas: { ler: true, criar: true, editar: true, conciliar: true },
+  documentos: { ler: true, criar: true, editar: true, excluir: true },
+  gestao: { ler: true, criar: true, editar: true, excluir: true },
+  relatorios: { ler: true, exportar: true },
+  usuarios: { ler: true, criar: true, editar: true, excluir: true },
+  configuracao: { ler: true, editar: true }
+};
+
+export function normalizePermissions(rawPerms, role = 'colaborador') {
+  const r = String(role || 'colaborador').toLowerCase().trim();
+  if (r === 'root' || r === 'admin' || r === 'administrador') {
+    return JSON.parse(JSON.stringify(FULL_PERMISSIONS));
+  }
+  const base = JSON.parse(JSON.stringify(DEFAULT_PERMISSIONS));
+  if (!rawPerms || typeof rawPerms !== 'object') return base;
+
+  Object.keys(base).forEach(mod => {
+    if (rawPerms[mod] && typeof rawPerms[mod] === 'object') {
+      Object.keys(base[mod]).forEach(act => {
+        if (typeof rawPerms[mod][act] === 'boolean') {
+          base[mod][act] = rawPerms[mod][act];
         }
-        
-        showError(errorMessage);
+      });
     }
+  });
+  return base;
 }
 
-/** Mostra mensagem de erro no formulário */
-function showError(message) {
-    // Remover erro anterior
-    clearError();
-    
-    // Criar elemento de erro
-    const errorDiv = document.createElement('div');
-    errorDiv.className = 'error-message';
-    errorDiv.innerHTML = `<span>⚠️</span>${message}`;
-    
-    const form = document.getElementById('loginForm');
-    if (form) {
-        form.insertBefore(errorDiv, form.firstChild);
-    }
-}
-
-/** Limpa mensagem de erro */
-function clearError() {
-    const existingError = document.querySelector('.error-message');
-    if (existingError) {
-        existingError.remove();
-    }
-}
-
-/** Exibe erro global */
-export function displayError(message) {
-    alert('LevvFinn: ' + message);
-}
-
-// === SISTEMA DE PRIMEIRO ACESSO DO ROOT ===
-
-const emailRoot = 'tfasilva92@gmail.com';
-
-function isRoot() {
-    return localStorage.getItem('userEmail') === emailRoot;
-}
-
-async function verificarPrimeiroAcesso() {
-    const user = auth.currentUser;
-
-    if (!isRoot()) {
-        esconderTelaPrimeiroAcesso();
-        window.location.href = 'dashboard.html';
-        return;
-    }
-
-    // Garante que o registro do root exista na coleção "usuarios"
-    const rootDoc = await db.collection('usuarios').doc(user.uid).get();
-
-    if (!rootDoc.exists) {
-        await db.collection('usuarios').doc(user.uid).set({
-            uid: user.uid,
-            nome: 'Root',
-            email: user.email,
-            role: 'root',
-            empresaId: null,
-            ativo: true,
-            criadoEm: new Date().toISOString()
-        });
-    }
-
-    const snapshot = await db.collection('controle').limit(1).get();
-
-    if (snapshot.empty) {
-        // Ninguém cadastrado ainda - mostrar tela de primeiro acesso
-        mostrarTelaPrimeiroAcesso();
+export function getFirebaseAuthAndDb() {
+  if (typeof firebase === 'undefined') {
+    throw new Error('SDK do Firebase não carregado na página.');
+  }
+  if (!firebase.apps.length) {
+    if (typeof window.FIREBASE_CONFIG === 'object' && window.FIREBASE_CONFIG) {
+      firebase.initializeApp(window.FIREBASE_CONFIG);
     } else {
-        // Já tem cadastro - ir ao dashboard
-        esconderTelaPrimeiroAcesso();
-        window.location.href = 'dashboard.html';
+      throw new Error('Configuração do Firebase ausente. Defina window.FIREBASE_CONFIG antes dos scripts.');
     }
+  }
+  return { auth: firebase.auth(), db: firebase.firestore() };
 }
 
-function mostrarTelaPrimeiroAcesso() {
-    document.getElementById('telaPrimeiroAcesso').style.display = 'block';
+let _instances = null;
+try {
+  _instances = getFirebaseAuthAndDb();
+} catch (_) {
+  _instances = { auth: null, db: null };
 }
 
-function esconderTelaPrimeiroAcesso() {
-    document.getElementById('telaPrimeiroAcesso').style.display = 'none';
+export const auth = _instances.auth;
+export const db = _instances.db;
+
+export function isRootUser(email = null) {
+  const target = String(
+    email ||
+    auth?.currentUser?.email ||
+    localStorage.getItem('userEmail') ||
+    ''
+  ).trim().toLowerCase();
+  return ROOT_EMAILS.includes(target);
 }
 
-document.getElementById('formPrimeiroAcesso')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
+export async function syncUserSessionContext(firebaseUser) {
+  if (!firebaseUser || !db) return null;
 
-    const nomeEmpresa = document.getElementById('nomeEmpresa').value.trim();
-    const emailAdmin = document.getElementById('emailAdmin').value.trim();
-    const senhaAdmin = document.getElementById('senhaAdmin').value;
-    const user = auth.currentUser;
+  const uid = firebaseUser.uid;
+  const email = (firebaseUser.email || '').trim().toLowerCase();
+  localStorage.setItem('userUid', uid);
+  if (email) localStorage.setItem('userEmail', email);
 
-    if (!user) {
-        showToast('Sessão expirada. Faça login novamente.', 'error');
-        return;
+  let userDoc = null;
+  try {
+    const snap = await db.collection('usuarios').doc(uid).get();
+    if (snap.exists) {
+      userDoc = { id: snap.id, ...snap.data() };
+    } else if (email) {
+      const q = await db.collection('usuarios').where('email', '==', email).limit(1).get();
+      if (!q.empty) {
+        const d = q.docs[0];
+        userDoc = { id: d.id, ...d.data() };
+      }
     }
+  } catch (err) {
+    console.warn('Falha ao consultar perfil do usuário no Firestore:', err);
+  }
 
-    if (!validateEmail(emailAdmin)) {
-        showToast('E-mail do administrador inválido.', 'error');
-        return;
-    }
+  if (userDoc && userDoc.ativo === false) {
+    await clearSessionAndSignOut();
+    throw new Error('Usuário inativo. Contate o administrador.');
+  }
 
-    if (senhaAdmin.length < 6) {
-        showToast('A senha deve ter pelo menos 6 caracteres.', 'error');
-        return;
-    }
+  const root = isRootUser(email);
+  const role = root
+    ? 'root'
+    : String(userDoc?.role || userDoc?.perfil || 'admin').toLowerCase().trim();
 
+  let empresaId = userDoc?.empresaId || localStorage.getItem('empresaId') || '';
+  let empresaNome = userDoc?.empresaNome || localStorage.getItem('empresaNome') || '';
+
+  if (empresaId && !empresaNome) {
     try {
-        // Cria a empresa
-        const empresaRef = await db.collection('empresas').add({
-            nome: nomeEmpresa,
-            adminEmail: emailAdmin,
-            criadoPor: user.uid,
-            criadoEm: new Date().toISOString()
-        });
+      const empSnap = await db.collection('empresas').doc(empresaId).get();
+      if (empSnap.exists) {
+        const empData = empSnap.data();
+        empresaNome = empData.nome || empData.razaoSocial || empresaId;
+      }
+    } catch (_) {}
+  }
 
-        // Atualiza o registro do root com o id da empresa
-        await db.collection('usuarios').doc(user.uid).set({
-            empresaId: empresaRef.id
-        }, { merge: true });
+  const nome = userDoc?.nome || firebaseUser.displayName || email.split('@')[0] || 'Usuário';
+  const permissoes = normalizePermissions(userDoc?.permissoes, role);
 
-        // Marca o setup como concluído
-        await db.collection('controle').doc('setup').set({
-            tipo: 'setup_root',
-            nomeEmpresa: nomeEmpresa,
-            adminEmail: emailAdmin,
-            empresaId: empresaRef.id,
-            data: new Date().toISOString()
-        });
+  localStorage.setItem('userNome', nome);
+  localStorage.setItem('userRole', role);
+  localStorage.setItem('empresaId', empresaId);
+  localStorage.setItem('empresaNome', empresaNome);
+  localStorage.setItem('userPermissoes', JSON.stringify(permissoes));
 
-        // Dados locais
-        localStorage.setItem('empresaNome', nomeEmpresa);
-        localStorage.setItem('adminEmail', emailAdmin);
-        localStorage.setItem('empresaId', empresaRef.id);
-
-        esconderTelaPrimeiroAcesso();
-        showToast('✅ Empresa cadastrada! O administrador precisa ser criado pelo backend.', 'success');
-        setTimeout(() => window.location.href = 'dashboard.html', 2500);
-    } catch (err) {
-        console.error(err);
-        showToast('Erro ao cadastrar empresa: ' + err.message, 'error');
-    }
-});
-
-function cancelarPrimeiroAcesso() {
-    if (confirm('Tem certeza que deseja pular o cadastro inicial? O sistema pode não funcionar corretamente sem o setup inicial.')) {
-        esconderTelaPrimeiroAcesso();
-        window.location.href = 'dashboard.html';
-    }
+  return { uid, email, nome, role, empresaId, empresaNome, permissoes };
 }
 
-// === EVENTOS ===
-document.getElementById('loginForm')?.addEventListener('submit', handleLogin);
-
-// Mostrar/ocultar senha
-document.getElementById('toggleSenha')?.addEventListener('click', function () {
-    const senhaInput = document.getElementById('senha');
-    const eyeOpen = this.querySelector('.eye-open');
-    const eyeClosed = this.querySelector('.eye-closed');
-    const mostrar = senhaInput.type === 'password';
-
-    senhaInput.type = mostrar ? 'text' : 'password';
-    eyeOpen.style.display = mostrar ? 'none' : '';
-    eyeClosed.style.display = mostrar ? '' : 'none';
-    this.setAttribute('aria-label', mostrar ? 'Ocultar senha' : 'Mostrar senha');
-});
-
-// Toggle senha do admin (primeiro acesso)
-document.getElementById('toggleSenhaAdmin')?.addEventListener('click', function () {
-    const input = document.getElementById('senhaAdmin');
-    const eyeOpen = this.querySelector('.eye-open');
-    const eyeClosed = this.querySelector('.eye-closed');
-    const mostrar = input.type === 'password';
-    input.type = mostrar ? 'text' : 'password';
-    eyeOpen.style.display = mostrar ? 'none' : '';
-    eyeClosed.style.display = mostrar ? '' : 'none';
-});
-
-// Medidor de força de senha
-document.getElementById('senhaAdmin')?.addEventListener('input', function () {
-    const { score, label, color } = passwordStrength(this.value);
-    const bar = document.getElementById('strengthBar');
-    const lbl = document.getElementById('strengthLabel');
-    if (bar) {
-        bar.style.width = (score * 20) + '%';
-        bar.style.background = color;
+export async function clearSessionAndSignOut() {
+  ['userUid', 'userEmail', 'userNome', 'userRole', 'empresaId', 'empresaNome', 'userPermissoes'].forEach(k => {
+    localStorage.removeItem(k);
+  });
+  try {
+    if (auth?.currentUser) {
+      await auth.signOut();
     }
-    if (lbl) {
-        lbl.textContent = this.value ? label : '';
-        lbl.style.color = color;
-    }
-});
+  } catch (_) {}
+}
 
-function showToast(message, type = 'error') {
-    const msgDiv = document.createElement('div');
-    msgDiv.style = `
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        background: ${type === 'success' ? 'var(--secondary-color)' : 'var(--error-color)'};
-        color: white;
-        padding: 15px;
-        border-radius: 8px;
-        z-index: 9999;
-        box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-    `;
-    msgDiv.textContent = message;
-    document.body.insertBefore(msgDiv, document.body.firstChild);
-    setTimeout(() => msgDiv.remove(), 5000);
+export function requireAuthGuard(loginPage = 'index.html') {
+  const uid = localStorage.getItem('userUid');
+  if (!uid) {
+    if (!window.location.pathname.endsWith(loginPage)) {
+      window.location.href = loginPage;
+    }
+    return false;
+  }
+  return true;
+}
+
+export function hasModulePermission(modulo, acao = 'ler') {
+  if (isRootUser()) return true;
+  const role = String(localStorage.getItem('userRole') || '').toLowerCase();
+  if (role === 'admin' || role === 'administrador') return true;
+  try {
+    const perms = JSON.parse(localStorage.getItem('userPermissoes') || '{}');
+    return Boolean(perms?.[modulo]?.[acao]);
+  } catch (_) {
+    return false;
+  }
 }
