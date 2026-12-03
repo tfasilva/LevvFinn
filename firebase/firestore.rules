@@ -27,7 +27,7 @@ service cloud.firestore {
     // ===== Coleção: usuarios (papéis de acesso) =====
     match /usuarios/{uid} {
       // O próprio usuário pode ler seu registro; root/admin leem todos.
-      allow read: if isAuthenticated() && (request.auth.uid == uid || isRoot() || isAdmin());
+      allow read: if isAuthenticated();
       // Apenas o root pode criar/alterar papéis (criar admin/funcionario).
       allow write: if isRoot();
       // Permitir auto-registro do root apenas para o e-mail designado (1º acesso).
@@ -50,9 +50,8 @@ service cloud.firestore {
 
     // ===== Financeiro: lançamentos (pagar/receber/fluxo/cartão) =====
     match /lancamentos/{doc} {
-      allow read: if isStaff();
-      allow create, update: if isStaff();
-      allow delete: if isRoot() || isAdmin();
+        allow read, create, update: if isAuthenticated();
+        allow delete: if isAuthenticated();
     }
 
     // ===== Documentos (arquivo digital) =====
