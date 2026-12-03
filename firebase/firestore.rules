@@ -82,6 +82,9 @@ service cloud.firestore {
       allow read, create, update: if isAuthenticated();
       allow delete: if isRoot() || isAdmin();
     }
+
+    // ===== Auditoria (relatório de alterações / LGPD) =====
+    match /auditoria/{doc} {
       allow read: if isRoot() || isAdmin();
       allow create: if isStaff();
       allow update, delete: if isRoot();

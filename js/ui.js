@@ -273,5 +273,14 @@
     initPasswordToggles();
     initPermissionPresets();
     initNavGroups();
+    const btn = document.createElement('button');
+    btn.textContent = 'Sair';
+    btn.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:9999;padding:8px 14px;border-radius:8px;border:none;background:#dc2626;color:#fff;cursor:pointer;';
+    btn.addEventListener('click', async () => {
+      try { await (window.firebase?.auth?.().signOut?.() || Promise.resolve()); } catch(_) {}
+      localStorage.clear();
+      window.location.href = 'index.html';
+    });
+    document.body.appendChild(btn);
   });
 })();
