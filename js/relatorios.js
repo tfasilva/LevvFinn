@@ -1,15 +1,15 @@
 // LevvFinn - Relatórios (geração + exportação Excel/CSV/PDF)
 import { auth, db } from './auth.js';
 import { fetchCollectionScoped, isReceitaTipo } from './firestore-helper.js';
-import { formatCurrency, formatDate, escapeHtml } from './utils.js';
+import { formatCurrency, formatDate, escapeHtml, toCSVCell } from './utils.js';
+import { initPage } from './common.js';
 
 let dadosAtuais = [];
 let tipoAtual = '';
 let cacheContasRel = [];
 
-document.addEventListener('DOMContentLoaded', () => {
-    const userUid = localStorage.getItem('userUid');
-    if (!userUid) { window.location.href = 'index.html'; return; }
+document.addEventListener('DOMContentLoaded', async () => {
+    if (!await initPage()) return;
     initEventListeners();
     handleTipo();
 });
@@ -147,7 +147,7 @@ function tableFromRows(rows) {
     if (!rows.length) return '<p>Nenhum dado no período.</p>';
     return `<table class="data-table" style="min-width:600px;"><thead><tr>
         <th>Data</th><th>Tipo</th><th>Descrição</th><th>Valor</th></tr></thead><tbody>
-        ${rows.map(x => `<tr><td>${formatDate(x.dtVencimento || x.dtLancamento)}</td><td>${x.tipo || '—'}</td><td>${x.detalhes || x.descricao || '—'}</td><td>${formatCurrency(x.valor)}</td></tr>`).join('')}
+        ${rows.map(x => `<tr><td>${formatDate(x.dtVencimento || x.dtLancamento)}</td><td>${escapeHtml(x.tipo || '—')}</td><td>${escapeHtml(x.detalhes || x.descricao || '—')}</td><td>${formatCurrency(x.valor)}</td></tr>`).join('')}
         </tbody></table>`;
 }
 
@@ -169,24 +169,24 @@ function generateBankMovement(rows) {
 }
 function generateClientList(rows) {
     const nomes = [...new Set(rows.map(x => x.fornecedorCliente).filter(Boolean))];
-    return `<h2>Listagem de Clientes</h2><ul>${nomes.map(n => `<li>${n}</li>`).join('') || '<li>Nenhum</li>'}</ul>`;
+    return `<h2>Listagem de Clientes</h2><ul>${nomes.map(n => `<li>${escapeHtml(n)}</li>`).join('') || '<li>Nenhum</li>'}</ul>`;
 }
 function generateSupplierList(rows) {
     const nomes = [...new Set(rows.map(x => x.fornecedorCliente).filter(Boolean))];
-    return `<h2>Listagem de Fornecedores</h2><ul>${nomes.map(n => `<li>${n}</li>`).join('') || '<li>Nenhum</li>'}</ul>`;
+    return `<h2>Listagem de Fornecedores</h2><ul>${nomes.map(n => `<li>${escapeHtml(n)}</li>`).join('') || '<li>Nenhum</li>'}</ul>`;
 }
 
 // ===== Exportação =====
 function exportCSV() {
-    if (!dadosAtuais.length) { showMsg('Gere um relatório antes de exportar.', 'warning'); return; }
+    if (!dadosAtuais.length) { window.LevFinApp?.notify('Gere um relatório antes de exportar.', 'warning'); return; }
     const header = ['Data', 'Tipo', 'Descrição', 'Fornecedor/Cliente', 'Valor'];
     const lines = [header.join(';')];
     dadosAtuais.forEach(x => {
         lines.push([
-            formatDate(x.dtVencimento || x.dtLancamento),
-            x.tipo || '',
-            (x.detalhes || x.descricao || '').replace(/;/g, ','),
-            (x.fornecedorCliente || '').replace(/;/g, ','),
+            toCSVCell(formatDate(x.dtVencimento || x.dtLancamento)),
+            toCSVCell(x.tipo),
+            toCSVCell(x.detalhes || x.descricao),
+            toCSVCell(x.fornecedorCliente),
             String(x.valor || 0).replace('.', ',')
         ].join(';'));
     });
@@ -194,10 +194,10 @@ function exportCSV() {
 }
 
 function exportExcel() {
-    if (!dadosAtuais.length) { showMsg('Gere um relatório antes de exportar.', 'warning'); return; }
+    if (!dadosAtuais.length) { window.LevFinApp?.notify('Gere um relatório antes de exportar.', 'warning'); return; }
     let t = '<table border="1"><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Fornecedor/Cliente</th><th>Valor</th></tr>';
     dadosAtuais.forEach(x => {
-        t += `<tr><td>${formatDate(x.dtVencimento || x.dtLancamento)}</td><td>${x.tipo || ''}</td><td>${x.detalhes || x.descricao || ''}</td><td>${x.fornecedorCliente || ''}</td><td>${x.valor || 0}</td></tr>`;
+        t += `<tr><td>${formatDate(x.dtVencimento || x.dtLancamento)}</td><td>${escapeHtml(x.tipo || '')}</td><td>${escapeHtml(x.detalhes || x.descricao || '')}</td><td>${escapeHtml(x.fornecedorCliente || '')}</td><td>${x.valor || 0}</td></tr>`;
     });
     t += '</table>';
     const html = `<html><head><meta charset="UTF-8"></head><body>${t}</body></html>`;
@@ -205,13 +205,13 @@ function exportExcel() {
 }
 
 function exportPDF() {
-    if (!dadosAtuais.length) { showMsg('Gere um relatório antes de exportar.', 'warning'); return; }
+    if (!dadosAtuais.length) { window.LevFinApp?.notify('Gere um relatório antes de exportar.', 'warning'); return; }
     const win = window.open('', '_blank');
     win.document.write(`<html><head><title>Relatório LevvFinn</title></head><body>
-        <h2>Relatório - ${tipoAtual}</h2>
+        <h2>Relatório - ${escapeHtml(tipoAtual)}</h2>
         <table border="1" style="border-collapse:collapse;width:100%;font-size:12px;">
         <tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Fornecedor/Cliente</th><th>Valor</th></tr>
-        ${dadosAtuais.map(x => `<tr><td>${formatDate(x.dtVencimento || x.dtLancamento)}</td><td>${x.tipo || ''}</td><td>${x.detalhes || x.descricao || ''}</td><td>${x.fornecedorCliente || ''}</td><td>${formatCurrency(x.valor)}</td></tr>`).join('')}
+        ${dadosAtuais.map(x => `<tr><td>${formatDate(x.dtVencimento || x.dtLancamento)}</td><td>${escapeHtml(x.tipo || '')}</td><td>${escapeHtml(x.detalhes || x.descricao || '')}</td><td>${escapeHtml(x.fornecedorCliente || '')}</td><td>${formatCurrency(x.valor)}</td></tr>`).join('')}
         </table></body></html>`);
     win.document.close();
     setTimeout(() => win.print(), 400);

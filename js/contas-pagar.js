@@ -6,6 +6,8 @@ import {
   toISODate, getStatusClass, parseBarcode, attachFieldValidators,
   registrarAuditoria, exportarWord
 } from './utils.js';
+import { injectSidebar } from './sidebar.js';
+import { initPage, notify } from './common.js';
 
 const SITUACOES_PAGAR = ['A Pagar', 'Pago', 'Previsão', 'Débito Automático', 'Vencido', 'Baixado'];
 
@@ -13,11 +15,10 @@ let cachePagar = [];
 let cacheFaturas = [];
 let anexosTempPagar = [];
 
-document.addEventListener('DOMContentLoaded', () => {
-  if (!localStorage.getItem('userUid')) {
-    window.location.href = 'index.html';
-    return;
-  }
+document.addEventListener('DOMContentLoaded', async () => {
+  const ok = await initPage();
+  if (!ok) return;
+  injectSidebar();
 
   attachFieldValidators(document);
   popularSituacoesPagar();
@@ -594,6 +595,7 @@ async function salvarLancamentoPagar(e) {
     }
     fecharModalLancamento();
     await loadLancamentosPagar();
+    window.LevFinApp?.notify('Lançamento salvo com sucesso.', 'success');
   } catch (err) {
     console.error('Erro ao salvar lançamento:', err);
     alert('Erro ao salvar: ' + err.message);
@@ -1131,15 +1133,6 @@ function fecharModalRecibo() {
   if (modal) modal.style.display = 'none';
 }
 
-function aplicarCodigoBarras() {
-  const parsed = parseBarcode(document.getElementById('codigoBarras')?.value || '');
-  if (!parsed) return;
-  if (parsed.valor && document.getElementById('valor')) {
-    document.getElementById('valor').value = parsed.valor.toFixed(2);
-    calcularValorPagoAutomatico();
-  }
-}
-
 function handleArquivosAnexos(e) {
   const files = Array.from(e.target.files || []);
   files.forEach(file => {
@@ -1179,6 +1172,9 @@ async function detectarCodigoBarrasNoAnexo(file) {
 
 // Preenche valor/vencimento a partir do código de barras detectado
 function aplicarCodigoBarras(parsed) {
+  if (!parsed) {
+    parsed = parseBarcode(document.getElementById('codigoBarras')?.value || '');
+  }
   if (!parsed) return;
   const detalhes = document.getElementById('detalhes');
   if (detalhes && !detalhes.value && parsed.vencimento) {

@@ -1,5 +1,5 @@
 // LevvFinn - Gestão de Documentos v2 (upload, código de barras, Pix EMV e vinculação)
-import { auth, db, syncUserSessionContext } from './auth.js';
+import { auth, db } from './auth.js';
 import { fetchCollectionScoped } from './firestore-helper.js';
 import {
   parseBarcode,
@@ -9,6 +9,7 @@ import {
   escapeHtml,
   registrarAuditoria
 } from './utils.js';
+import { initPage } from './common.js';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png', '.docx'];
@@ -21,19 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 async function initDocumentosV2() {
-  const userUid = localStorage.getItem('userUid');
-  if (!userUid) {
-    window.location.href = 'index.html';
-    return;
-  }
-
-  try {
-    if (auth?.currentUser) {
-      await syncUserSessionContext(auth.currentUser);
-    }
-  } catch (err) {
-    console.warn('Falha ao sincronizar sessão em documentos_v2:', err);
-  }
+  if (!await initPage()) return;
 
   bindEvents();
   await Promise.all([loadDocumentTypes(), loadLinkedDocuments()]);

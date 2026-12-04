@@ -2,15 +2,12 @@
 import { auth, db, isRootUser } from './auth.js';
 import { fetchCollectionScoped } from './firestore-helper.js';
 import { escapeHtml, registrarAuditoria, attachFieldValidators } from './utils.js';
+import { initPage } from './common.js';
 
-document.addEventListener('DOMContentLoaded', () => {
-  const userUid = localStorage.getItem('userUid');
-  if (!userUid) {
-    window.location.href = 'index.html';
-    return;
-  }
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!await initPage()) return;
   attachFieldValidators(document);
-  initConfig(userUid);
+  initConfig(localStorage.getItem('userUid'));
 });
 
 async function initConfig(userUid) {

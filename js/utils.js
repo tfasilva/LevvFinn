@@ -11,6 +11,13 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+// Preserva texto em CSV e impede que planilhas executem fórmulas fornecidas por usuários.
+export function toCSVCell(value) {
+  const text = String(value ?? '').replace(/[\r\n]+/g, ' ');
+  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+  return /[;"\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
 export function uid(prefix = '') {
   return prefix + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
 }

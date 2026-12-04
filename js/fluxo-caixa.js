@@ -1,16 +1,17 @@
 // LevvFinn - Fluxo de Caixa v2 Unificado
 import { auth, db, isRootUser } from './auth.js';
 import { fetchCollectionScoped, isReceitaTipo } from './firestore-helper.js';
-import { formatCurrency, formatDate, toISODate, escapeHtml } from './utils.js';
+import { formatCurrency, formatDate, toISODate, escapeHtml, toCSVCell } from './utils.js';
+import { injectSidebar } from './sidebar.js';
+import { initPage, notify } from './common.js';
 
 let cacheFluxo = [];
 let cacheContasFluxo = [];
 
-document.addEventListener('DOMContentLoaded', () => {
-  if (!localStorage.getItem('userUid')) {
-    window.location.href = 'index.html';
-    return;
-  }
+document.addEventListener('DOMContentLoaded', async () => {
+  const ok = await initPage();
+  if (!ok) return;
+  injectSidebar();
   initFluxoListeners();
   carregarFluxoCaixa();
 });
@@ -57,6 +58,7 @@ async function carregarFluxoCaixa() {
     renderFluxoCaixa();
   } catch (err) {
     console.error('Erro ao carregar fluxo de caixa:', err);
+    window.LevFinApp?.notify('Erro ao carregar fluxo de caixa: ' + err.message, 'error');
   }
 }
 
@@ -148,12 +150,12 @@ function exportarFluxoCSV() {
     const ehReceita = isReceitaTipo(l.tipo);
     const val = Number(l.valor) || 0;
     linhas.push([
-      formatDate(l.dtVencimento || l.dtLancamento || l.criadoEm),
-      ehReceita ? 'Entrada' : 'Saída',
-      (l.detalhes || l.descricao || '').replace(/;/g, ','),
-      l.conta || '',
+      toCSVCell(formatDate(l.dtVencimento || l.dtLancamento || l.criadoEm)),
+      toCSVCell(ehReceita ? 'Entrada' : 'Saída'),
+      toCSVCell(l.detalhes || l.descricao),
+      toCSVCell(l.conta),
       String(ehReceita ? val : -val).replace('.', ','),
-      l.situacao || ''
+      toCSVCell(l.situacao)
     ].join(';'));
   });
   const blob = new Blob(['\ufeff' + linhas.join('\n')], { type: 'text/csv;charset=utf-8;' });

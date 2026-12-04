@@ -2,16 +2,14 @@
 import { auth, db, isRootUser } from './auth.js';
 import { fetchCollectionScoped, isReceitaTipo } from './firestore-helper.js';
 import { formatCurrency, formatDate, toISODate, registrarAuditoria, escapeHtml, attachFieldValidators } from './utils.js';
+import { initPage } from './common.js';
 
 let cacheContas = [];
 let cacheLanc = [];
 let contaSelecionada = null;
 
-document.addEventListener('DOMContentLoaded', () => {
-  if (!localStorage.getItem('userUid')) {
-    window.location.href = 'index.html';
-    return;
-  }
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!await initPage()) return;
   attachFieldValidators(document);
   initEventListeners();
   loadContas();

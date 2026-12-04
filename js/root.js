@@ -1,5 +1,5 @@
 // LevvFinn - Painel do Root v2 (empresas, armazenamento e auditoria)
-import { auth, db, isRootUser, syncUserSessionContext } from './auth.js';
+import { auth, db, isRootUser } from './auth.js';
 import { fetchCollectionScoped } from './firestore-helper.js';
 import {
   formatDate,
@@ -9,6 +9,7 @@ import {
   escapeHtml,
   registrarAuditoria
 } from './utils.js';
+import { initPage } from './common.js';
 
 const DEFAULT_LIMIT_MB = 1024;
 const BYTES_PER_MB = 1024 * 1024;
@@ -23,19 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 async function initRootPanel() {
-  const uid = localStorage.getItem('userUid');
-  if (!uid) {
-    window.location.href = 'index.html';
-    return;
-  }
-
-  try {
-    if (auth?.currentUser) {
-      await syncUserSessionContext(auth.currentUser);
-    }
-  } catch (err) {
-    console.warn('Falha ao sincronizar contexto da sessão root:', err);
-  }
+  if (!await initPage()) return;
 
   if (!isRootUser()) {
     alert('Acesso restrito ao root.');

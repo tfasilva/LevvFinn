@@ -6,6 +6,7 @@ import {
   maskCPF, maskCNPJ, maskPhone, buscarCEP, registrarAuditoria, escapeHtml,
   attachFieldValidators, parseCurrencyBR
 } from './utils.js';
+import { initPage } from './common.js';
 
 const ENTIDADES = {
   'fornecedores': {
@@ -125,11 +126,8 @@ const ENTIDADES = {
 let entidadeAtual = 'fornecedores';
 let cache = [];
 
-document.addEventListener('DOMContentLoaded', () => {
-  if (!localStorage.getItem('userUid')) {
-    window.location.href = 'index.html';
-    return;
-  }
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!await initPage()) return;
   attachFieldValidators(document);
   const sel = document.getElementById('entidadeSelect');
   if (sel) {

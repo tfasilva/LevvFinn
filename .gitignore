@@ -3,3 +3,12 @@ firebase/service-account.json
 firebase/service-account*.json
 *.key
 .env
+qa-*.mjs
+
+# Prints/screenshots locais (não versionar)
+Prints/
+prints/
+*.png
+!assets/*.png
+!assets/*.ico
+!assets/favicon.png

@@ -8,8 +8,11 @@ export default async function run(page, ui) {
   // Login
   await page.goto('http://localhost:8124/index.html', { waitUntil: 'load' });
   await page.waitForTimeout(7000);
-  await page.fill('#email', 'tfasilva92@gmail.com');
-  await page.fill('#senha', 'LevFin@920313');
+  const email = process.env.LEVFIN_TEST_EMAIL;
+  const senha = process.env.LEVFIN_TEST_PASSWORD;
+  if (!email || !senha) throw new Error('Defina LEVFIN_TEST_EMAIL e LEVFIN_TEST_PASSWORD antes de executar este teste.');
+  await page.fill('#email', email);
+  await page.fill('#senha', senha);
   await page.click('#loginForm button[type=submit]');
   await page.waitForURL('**/dashboard.html', { timeout: 25000 }).catch(() => {});
   await page.waitForTimeout(3500);

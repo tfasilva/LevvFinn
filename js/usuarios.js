@@ -1,25 +1,18 @@
 // LevvFinn - Usuários v2 (adaptado)
-import { auth, db, isRootUser, syncUserSessionContext, DEFAULT_PERMISSIONS, normalizePermissions } from './auth.js';
+import { auth, db, isRootUser, DEFAULT_PERMISSIONS, normalizePermissions } from './auth.js';
 import {
   escapeHtml, validateEmail, validateNameWithSurname,
   passwordStrength, attachFieldValidators, registrarAuditoria
 } from './utils.js';
+import { initPage } from './common.js';
 
-document.addEventListener('DOMContentLoaded', () => {
-  if (!localStorage.getItem('userUid')) {
-    window.location.href = 'index.html';
-    return;
-  }
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!await initPage()) return;
   attachFieldValidators(document);
   initUsuariosModule();
 });
 
 async function initUsuariosModule() {
-  const currentUser = auth.currentUser;
-  if (currentUser) {
-    await syncUserSessionContext(currentUser);
-  }
-
   const root = isRootUser();
   const role = (localStorage.getItem('userRole') || '').toLowerCase();
   const isAdmin = root || role === 'admin' || role === 'administrador';

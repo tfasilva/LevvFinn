@@ -1,108 +1,165 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function profilePath() { return /databases/$(database)/documents/usuarios/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(profilePath()); }
+    function profile() { return get(profilePath()).data; }
+    function isRoot() { return hasProfile() && profile().role == 'root'; }
+    function isAdmin() { return hasProfile() && profile().role in ['root', 'admin']; }
+    function isStaff() { return hasProfile() && profile().role in ['root', 'admin', 'funcionario', 'colaborador']; }
 
-    // ===== Funções auxiliares =====
-    // Lê o papel (role) do usuário autenticado na coleção "usuarios"
-    function userData() {
-      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    // Apenas as contas raiz conhecidas podem inicializar o primeiro perfil.
+    function isBootstrapRoot() {
+      return signedIn()
+        && request.auth.token.email in ['ppileco@gmail.com', 'tfasilva92@gmail.com'];
+    }
+    function sameCompany(data) {
+      return isRoot() || (isStaff()
+        && data.empresaId != null
+        && data.empresaId == profile().empresaId);
+    }
+    function sameCompanyCreate() {
+      return isRoot() || (isStaff()
+        && request.resource.data.empresaId != null
+        && request.resource.data.empresaId == profile().empresaId);
     }
 
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-
-    function isRoot() {
-      return isAuthenticated() && userData().role == 'root';
-    }
-
-    function isAdmin() {
-      return isAuthenticated() && userData().role == 'admin';
-    }
-
-    function isStaff() {
-      return isAuthenticated() && userData().role in ['root', 'admin', 'funcionario'];
-    }
-
-    // ===== Coleção: usuarios (papéis de acesso) =====
     match /usuarios/{uid} {
-      // O próprio usuário pode ler seu registro; root/admin leem todos.
-      allow read: if isAuthenticated();
-      // Apenas o root pode alterar papéis existentes.
+      allow get: if signedIn() && (uid == request.auth.uid || isRoot()
+        || (isAdmin() && resource.data.empresaId == profile().empresaId));
+      allow list: if isRoot() || (isAdmin()
+        && resource.data.empresaId == profile().empresaId);
+
+      // Criação do primeiro perfil, limitada às contas raiz declaradas.
+      allow create: if isBootstrapRoot()
+        && uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.role == 'root'
+        && request.resource.data.ativo == true;
+
+      // Root cria administradores; admins criam somente colaboradores da própria empresa.
+      allow create: if isRoot()
+        && request.resource.data.role in ['root', 'admin', 'funcionario', 'colaborador'];
+      allow create: if isAdmin()
+        && !isRoot()
+        && request.resource.data.empresaId == profile().empresaId
+        && request.resource.data.role in ['funcionario', 'colaborador'];
+
       allow update, delete: if isRoot();
-      // Auto-registro (1º acesso): o usuário recém-autenticado cria o próprio doc.
-      // Sem doc de papel anterior, o próprio usuário pode se cadastrar como admin/root.
-      allow create: if isAuthenticated() && request.auth.uid == uid
-                    && request.resource.data.uid == uid
-                    && request.resource.data.ativo == true
-                    && request.resource.data.role in ['root', 'admin'];
-      // Admin/root pode criar docs de usuários que acabou de autenticar.
-      allow create: if isAuthenticated() && (
-                      get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.role in ['root', 'admin']
-                    )
-                    && request.resource.data.role in ['colaborador', 'funcionario', 'admin'];
+      allow update: if isAdmin()
+        && !isRoot()
+        && resource.data.empresaId == profile().empresaId
+        && request.resource.data.empresaId == profile().empresaId
+        && resource.data.role in ['funcionario', 'colaborador']
+        && request.resource.data.role in ['funcionario', 'colaborador'];
     }
 
-    // ===== Coleção: empresas (dados da empresa) =====
     match /empresas/{empresaId} {
-      allow read: if isStaff();
-      // Auto-cadastro da empresa no 1º acesso (usuário recém-autenticado, sem doc de papel ainda)
-      allow create: if isAuthenticated() && request.resource.data.adminEmail == request.auth.token.email;
-      allow update: if isRoot();
+      allow get: if sameCompany(resource.data);
+      allow list: if isRoot();
+      allow create: if isRoot() || (isBootstrapRoot()
+        && request.resource.data.adminEmail == request.auth.token.email);
+      allow update: if sameCompany(resource.data)
+        && sameCompany(request.resource.data)
+        && isAdmin();
       allow delete: if isRoot();
     }
 
-    // ===== Coleção: controle (marcadores de setup) =====
-    match /controle/{doc} {
-      allow read: if isStaff();
-      allow write: if isRoot() || (isAuthenticated() && doc == 'setup');
+    // A interface de primeiro acesso só precisa saber se o setup já foi concluído.
+    match /controle/setup {
+      allow get: if true;
+      allow create, update: if isRoot();
+      allow delete: if false;
     }
+    match /controle/{doc} { allow read, write: if isRoot(); }
 
-    // ===== Financeiro: lançamentos (pagar/receber/fluxo/cartão) =====
     match /lancamentos/{doc} {
-        allow read, create, update: if isAuthenticated();
-        allow delete: if isAuthenticated();
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
     }
-
-    // ===== Documentos (arquivo digital) =====
     match /documentos/{doc} {
-      allow read: if isStaff();
-      allow create, update: if isStaff();
-      allow delete: if isRoot() || isAdmin();
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update: if sameCompany(resource.data) && sameCompany(request.resource.data);
+      allow delete: if sameCompany(resource.data) && isAdmin();
     }
-
-    // ===== Gestão: cadastros base =====
-    match /fornecedores/{doc} { allow read, write: if isStaff(); }
-    match /clientes/{doc} { allow read, write: if isStaff(); }
-    match /centros-custo/{doc} { allow read, write: if isStaff(); }
-    match /plano-contas/{doc} { allow read, write: if isStaff(); }
-    match /correntistas/{doc} { allow read, write: if isStaff(); }
-    match /tipos-documento/{doc} { allow read, write: if isStaff(); }
-    match /agrupamentos/{doc} { allow read, write: if isStaff(); }
-
-    // ===== Contas (corrente, poupança, investimentos) =====
+    match /fornecedores/{doc} {
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
+    }
+    match /clientes/{doc} {
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
+    }
+    match /centros-custo/{doc} {
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
+    }
+    match /plano-contas/{doc} {
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
+    }
+    match /correntistas/{doc} {
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
+    }
+    match /tipos-documento/{doc} {
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
+    }
+    match /agrupamentos/{doc} {
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
+    }
+    match /rateio/{doc} {
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
+    }
+    match /poupanca/{doc} {
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
+    }
+    match /investimentos/{doc} {
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
+    }
     match /contas/{doc} {
-      allow read: if isStaff();
-      allow create, update: if isStaff();
-      allow delete: if isRoot() || isAdmin();
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
     }
-
-    // ===== Boletos =====
     match /boletos/{doc} {
-      allow read, create, update: if isAuthenticated();
-      allow delete: if isRoot() || isAdmin();
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
     }
-
-    // ===== Auditoria (relatório de alterações / LGPD) =====
+    match /faturas_cartao/{doc} {
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
+    }
+    match /tiposDocumento/{doc} {
+      allow read: if sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
+      allow update, delete: if sameCompany(resource.data) && sameCompany(request.resource.data);
+    }
     match /auditoria/{doc} {
-      allow read: if isRoot() || isAdmin();
-      allow create: if isStaff();
+      allow read: if isAdmin() && sameCompany(resource.data);
+      allow create: if sameCompanyCreate();
       allow update, delete: if isRoot();
     }
-
-    // ===== Bloqueio padrão =====
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    match /{document=**} { allow read, write: if false; }
   }
 }

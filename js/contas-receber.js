@@ -5,6 +5,8 @@ import {
   escapeHtml, uid, parseCurrencyBR, formatCurrency, formatDate,
   toISODate, getStatusClass, attachFieldValidators, registrarAuditoria, exportarWord
 } from './utils.js';
+import { injectSidebar } from './sidebar.js';
+import { initPage, notify } from './common.js';
 
 const SITUACOES_RECEBER = ['A Receber', 'Recebido', 'Previsão', 'Vencido', 'Baixado'];
 
@@ -12,11 +14,10 @@ let cacheReceber = [];
 let cacheBoletos = [];
 let anexosTempReceber = [];
 
-document.addEventListener('DOMContentLoaded', () => {
-  if (!localStorage.getItem('userUid')) {
-    window.location.href = 'index.html';
-    return;
-  }
+document.addEventListener('DOMContentLoaded', async () => {
+  const ok = await initPage();
+  if (!ok) return;
+  injectSidebar();
 
   attachFieldValidators(document);
   popularSituacoesReceber();

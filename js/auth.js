@@ -116,32 +116,10 @@ export async function ensureFirebaseReady() {
       });
       if (restaurado) return true;
 
-      // Fallback: reautentica silenciosamente com credenciais da sessionStorage
-      try {
-        const cred = sessionStorage.getItem('levfin_cred');
-        if (cred) {
-          const { email, senha } = JSON.parse(atob(cred));
-          await auth.signInWithEmailAndPassword(email, senha);
-          return true;
-        }
-      } catch (_) {
-        sessionStorage.removeItem('levfin_cred');
-      }
       return false;
     })(),
     new Promise((resolve) => setTimeout(() => resolve(false), 15000))
   ]);
-}
-
-// Salva credenciais (base64) para restauração de sessão entre páginas
-export function salvarCredenciaisSessao(email, senha) {
-  try {
-    sessionStorage.setItem('levfin_cred', btoa(JSON.stringify({ email, senha })));
-  } catch (_) {}
-}
-
-export function limparCredenciaisSessao() {
-  try { sessionStorage.removeItem('levfin_cred'); } catch (_) {}
 }
 
 export function isRootUser(email = null) {
@@ -183,10 +161,15 @@ export async function syncUserSessionContext(firebaseUser) {
     throw new Error('Usuário inativo. Contate o administrador.');
   }
 
+  if (!userDoc) {
+    await clearSessionAndSignOut();
+    throw new Error('Perfil de acesso não encontrado. Contate o administrador.');
+  }
+
   const root = isRootUser(email);
   const role = root
     ? 'root'
-    : String(userDoc?.role || userDoc?.perfil || 'admin').toLowerCase().trim();
+    : String(userDoc.role || userDoc.perfil || 'colaborador').toLowerCase().trim();
 
   let empresaId = userDoc?.empresaId || localStorage.getItem('empresaId') || '';
   let empresaNome = userDoc?.empresaNome || localStorage.getItem('empresaNome') || '';
@@ -217,7 +200,6 @@ export async function clearSessionAndSignOut() {
   ['userUid', 'userEmail', 'userNome', 'userRole', 'empresaId', 'empresaNome', 'userPermissoes'].forEach(k => {
     localStorage.removeItem(k);
   });
-  limparCredenciaisSessao();
   try {
     if (auth?.currentUser) {
       await auth.signOut();
@@ -384,10 +366,15 @@ export async function initAuthPage() {
   if (sdkOk && auth) {
     // Se já está logado, vai direto para o dashboard
     auth.onAuthStateChanged(async (user) => {
-    if (user && !document.getElementById('telaPrimeiroAcesso')?.offsetParent) {
-      await syncUserSessionContext(user);
-      window.location.href = 'dashboard.html';
-    }
+      if (user && !document.getElementById('telaPrimeiroAcesso')?.offsetParent) {
+        try {
+          await syncUserSessionContext(user);
+          window.location.href = 'dashboard.html';
+        } catch (err) {
+          console.warn('Sessão sem perfil válido:', err);
+          showError(err.message || 'Não foi possível carregar o perfil de acesso.');
+        }
+      }
     });
   }
 
@@ -420,7 +407,6 @@ export async function initAuthPage() {
     }
     try {
       const cred = await auth.signInWithEmailAndPassword(email, senha);
-      salvarCredenciaisSessao(email, senha);
       await syncUserSessionContext(cred.user);
       window.location.href = 'dashboard.html';
     } catch (err) {
@@ -447,6 +433,10 @@ export async function initAuthPage() {
     }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailAdmin)) {
       showError('Informe um e-mail válido.');
+      return;
+    }
+    if (!isRootUser(emailAdmin)) {
+      showError('O primeiro acesso deve usar uma conta root autorizada.');
       return;
     }
     if (senhaAdmin.length < 6) {
@@ -505,7 +495,6 @@ export async function initAuthPage() {
       // 5) Marca setup como concluído
       await markSetupDone(empresaRef.id);
 
-      salvarCredenciaisSessao(emailAdmin, senhaAdmin);
       await syncUserSessionContext(cred.user);
       window.location.href = 'dashboard.html';
     } catch (err) {

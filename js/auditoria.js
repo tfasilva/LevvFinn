@@ -1,15 +1,13 @@
 // LevvFinn - Auditoria v2
 import { auth, db, isRootUser } from './auth.js';
 import { fetchCollectionScoped } from './firestore-helper.js';
-import { formatDate, toISODate, escapeHtml } from './utils.js';
+import { formatDate, toISODate, escapeHtml, toCSVCell } from './utils.js';
+import { initPage } from './common.js';
 
 let registros = [];
 
-document.addEventListener('DOMContentLoaded', () => {
-  if (!localStorage.getItem('userUid')) {
-    window.location.href = 'index.html';
-    return;
-  }
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!await initPage()) return;
   document.getElementById('btnExport')?.addEventListener('click', exportar);
   loadAuditoria();
 });
@@ -78,12 +76,12 @@ function exportar() {
       ? JSON.stringify(r.detalhes)
       : String(r.detalhes || '');
     lines.push([
-      formatDate(r.dataHora || r.criadoEm),
-      r.email || r.uid || '',
-      r.acao || '',
-      r.entidade || r.empresaId || '',
-      r.documentoId || r.id || '',
-      detStr.replace(/;/g, ',')
+      toCSVCell(formatDate(r.dataHora || r.criadoEm)),
+      toCSVCell(r.email || r.uid),
+      toCSVCell(r.acao),
+      toCSVCell(r.entidade || r.empresaId),
+      toCSVCell(r.documentoId || r.id),
+      toCSVCell(detStr)
     ].join(';'));
   });
   const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });

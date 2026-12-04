@@ -1,22 +1,24 @@
 // LevvFinn - Dashboard v2 Unificado
 import { auth, db, isRootUser } from './auth.js';
 import { fetchCollectionScoped, isReceitaTipo } from './firestore-helper.js';
-import { formatCurrency, formatDate, escapeHtml } from './utils.js';
+import { formatCurrency, formatDate, escapeHtml, toCSVCell } from './utils.js';
+import { injectSidebar } from './sidebar.js';
+import { initPage, notify } from './common.js';
 
 let chartFluxo = null;
 let chartCategorias = null;
 
-document.addEventListener('DOMContentLoaded', () => {
-  if (!localStorage.getItem('userUid')) {
-    window.location.href = 'index.html';
-    return;
-  }
+document.addEventListener('DOMContentLoaded', async () => {
+  const ok = await initPage();
+  if (!ok) return;
+  injectSidebar();
   initDashboard();
 });
 
 async function initDashboard() {
   const periodoSel = document.getElementById('dashboardPeriodo');
   periodoSel?.addEventListener('change', () => carregarDashboard());
+  document.getElementById('btnExportarDashboard')?.addEventListener('click', exportarDashboardCSV);
   await carregarDashboard();
 }
 
@@ -109,6 +111,7 @@ async function carregarDashboard() {
     renderGraficos(recentes, receitas, despesas);
   } catch (err) {
     console.error('Erro ao carregar dashboard:', err);
+    window.LevFinApp?.notify('Erro ao carregar dashboard: ' + err.message, 'error');
   }
 }
 
@@ -229,5 +232,34 @@ function renderGraficos(lancamentos, receitas, despesas) {
       },
       options: { responsive: true, maintainAspectRatio: false }
     });
+  }
+}
+
+async function exportarDashboardCSV() {
+  const dias = parseInt(document.getElementById('dashboardPeriodo')?.value || '30', 10);
+  const corte = new Date(); corte.setDate(corte.getDate() - dias);
+  const linhas = ['Data;Tipo;Descrição;Conta;Valor'];
+  try {
+    const lancs = await fetchCollectionScoped('lancamentos');
+    lancs.filter(l => {
+      const dt = l.dtVencimento || l.dtLancamento || l.criadoEm;
+      return dt && new Date(dt) >= corte;
+    }).forEach(l => {
+      linhas.push([
+        toCSVCell(formatDate(l.dtVencimento || l.dtLancamento)),
+        toCSVCell(l.tipo),
+        toCSVCell(l.detalhes || l.descricao),
+        toCSVCell(l.conta),
+        String(Number(l.valor) || 0).replace('.', ',')
+      ].join(';'));
+    });
+    const url = URL.createObjectURL(new Blob(['\ufeff' + linhas.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dashboard-${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  } catch (err) {
+    notify('Erro ao exportar: ' + err.message, 'error');
   }
 }
