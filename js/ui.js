@@ -2,7 +2,6 @@
   "use strict";
 
   const STORAGE_KEYS = {
-    sidebarCollapsed: "levfin-sidebar-collapsed",
     pageScale: "levfin-page-scale",
     highContrast: "levfin-high-contrast",
     navGroups: "levfin-nav-groups"
@@ -42,39 +41,6 @@
       return SCALE_MIN;
     }
     return num;
-  }
-
-  function initSidebar() {
-    const sidebarToggle = document.querySelector("[data-sidebar-toggle]");
-    if (!sidebarToggle) return;
-
-    const desktopLayout = window.matchMedia("(min-width: 761px)");
-    let sidebarCollapsed = safeStorageGet(localStorage, STORAGE_KEYS.sidebarCollapsed) === "true";
-
-    const updateSidebarState = () => {
-      const isCollapsed = desktopLayout.matches && sidebarCollapsed;
-      document.body.classList.toggle("nav-collapsed", isCollapsed);
-      sidebarToggle.setAttribute("aria-expanded", String(!isCollapsed));
-      sidebarToggle.setAttribute("aria-label", isCollapsed ? "Expandir navegação" : "Recolher navegação");
-      sidebarToggle.title = isCollapsed ? "Expandir navegação" : "Recolher navegação";
-    };
-
-    sidebarToggle.addEventListener("click", () => {
-      sidebarCollapsed = !sidebarCollapsed;
-      updateSidebarState();
-      const saved = safeStorageSet(localStorage, STORAGE_KEYS.sidebarCollapsed, String(sidebarCollapsed));
-      if (!saved) {
-        announce("Não foi possível salvar a preferência do menu. A navegação continua funcionando nesta sessão.");
-      }
-    });
-
-    if (typeof desktopLayout.addEventListener === "function") {
-      desktopLayout.addEventListener("change", updateSidebarState);
-    } else if (typeof desktopLayout.addListener === "function") {
-      desktopLayout.addListener(updateSidebarState);
-    }
-
-    updateSidebarState();
   }
 
   function initAccessibility() {
@@ -298,9 +264,9 @@
     applyTheme(safeStorageGet(localStorage, THEME_KEY) || 'light');
     const btn = document.createElement('button');
     btn.type = 'button';
+    btn.className = 'theme-toggle';
     btn.title = 'Alternar tema claro/escuro';
     btn.setAttribute('aria-label', 'Alternar tema');
-    btn.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9998;width:38px;height:38px;border-radius:50%;border:1px solid var(--border-strong,#cbd5e1);background:var(--bg-surface,#fff);cursor:pointer;font-size:17px;box-shadow:0 2px 8px rgba(15,23,42,0.12);';
     const updateIcon = () => {
       const dark = document.documentElement.getAttribute('data-theme') === 'dark';
       btn.textContent = dark ? '☀️' : '🌙';
@@ -312,7 +278,60 @@
       updateIcon();
       announce(next === 'dark' ? 'Tema escuro ativado.' : 'Tema claro ativado.');
     });
-    document.body.appendChild(btn);
+    const utilityHost = document.querySelector('.header-right');
+    (utilityHost || document.body).appendChild(btn);
+  }
+
+  function initMobileDrawer() {
+    const sidebar = document.querySelector('.sidebar');
+    if (!sidebar || document.querySelector('[data-mobile-nav-toggle]')) return;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mobile-nav-toggle';
+    button.dataset.mobileNavToggle = 'true';
+    button.setAttribute('aria-controls', 'main-navigation');
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-label', 'Abrir navegação');
+    button.innerHTML = '<span aria-hidden="true">☰</span><span>Menu</span>';
+
+    const nav = sidebar.querySelector('.sidebar-nav');
+    if (nav && !nav.id) nav.id = 'main-navigation';
+    const backdrop = document.createElement('button');
+    backdrop.type = 'button';
+    backdrop.className = 'mobile-nav-backdrop';
+    backdrop.setAttribute('aria-label', 'Fechar navegação');
+    backdrop.tabIndex = -1;
+
+    const mobile = window.matchMedia('(max-width: 900px)');
+    const setOpen = (open) => {
+      const next = mobile.matches && open;
+      const isInert = mobile.matches && !next;
+      document.body.classList.toggle('mobile-nav-open', next);
+      sidebar.toggleAttribute('inert', isInert);
+      sidebar.setAttribute('aria-hidden', String(isInert));
+      button.setAttribute('aria-expanded', String(next));
+      button.setAttribute('aria-label', next ? 'Fechar navegação' : 'Abrir navegação');
+      button.innerHTML = next ? '<span aria-hidden="true">×</span><span>Fechar</span>' : '<span aria-hidden="true">☰</span><span>Menu</span>';
+    };
+
+    button.addEventListener('click', () => setOpen(!document.body.classList.contains('mobile-nav-open')));
+    backdrop.addEventListener('click', () => setOpen(false));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && document.body.classList.contains('mobile-nav-open')) {
+        setOpen(false);
+        button.focus();
+      }
+    });
+    sidebar.querySelectorAll('a.nav-item').forEach(link => link.addEventListener('click', () => setOpen(false)));
+    const handleViewportChange = () => setOpen(false);
+    if (typeof mobile.addEventListener === 'function') mobile.addEventListener('change', handleViewportChange);
+    else if (typeof mobile.addListener === 'function') mobile.addListener(handleViewportChange);
+    const appContainer = document.querySelector('.app-container');
+    if (appContainer) document.body.insertBefore(button, appContainer);
+    else document.body.appendChild(button);
+    document.body.appendChild(backdrop);
+    setOpen(false);
   }
 
   window.LevFinApp = Object.freeze({
@@ -432,21 +451,10 @@
     initThemeToggle();
     initNavGroupsReorg();
     initNavIcons();
-    initSidebar();
+    initMobileDrawer();
     initAccessibility();
     initPasswordToggles();
     initPermissionPresets();
     initNavGroups();
-    const isLoginPage = /(^|\/)index\.html$/i.test(location.pathname.split("/").pop() || "index.html");
-    if (isLoginPage) return; // não mostrar "Sair" na tela de login
-    const btn = document.createElement('button');
-    btn.textContent = 'Sair';
-    btn.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:9999;padding:9px 16px;border-radius:10px;border:none;background:#dc2626;color:#fff;cursor:pointer;font-weight:600;box-shadow:0 4px 12px rgba(220,38,38,0.35);';
-    btn.addEventListener('click', async () => {
-      try { await (window.firebase?.auth?.().signOut?.() || Promise.resolve()); } catch(_) {}
-      localStorage.clear();
-      window.location.href = 'index.html';
-    });
-    document.body.appendChild(btn);
   });
 })();

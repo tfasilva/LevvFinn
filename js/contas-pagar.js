@@ -6,7 +6,6 @@ import {
   toISODate, getStatusClass, parseBarcode, attachFieldValidators,
   registrarAuditoria, exportarWord
 } from './utils.js';
-import { injectSidebar } from './sidebar.js';
 import { initPage, notify } from './common.js';
 
 const SITUACOES_PAGAR = ['A Pagar', 'Pago', 'Previsão', 'Débito Automático', 'Vencido', 'Baixado'];
@@ -18,8 +17,6 @@ let anexosTempPagar = [];
 document.addEventListener('DOMContentLoaded', async () => {
   const ok = await initPage();
   if (!ok) return;
-  injectSidebar();
-
   attachFieldValidators(document);
   popularSituacoesPagar();
   initListenersPagar();

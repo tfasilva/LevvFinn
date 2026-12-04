@@ -28,7 +28,6 @@ function handleAcao() {
     setTimeout(() => alert('Use o botão ✓ na linha da conta para conciliar.'), 200);
   }
 }
-
 function initEventListeners() {
   document.getElementById('btnNovaConta')?.addEventListener('click', () => abrirConta());
   document.getElementById('modalContaClose')?.addEventListener('click', () => fechar('modalConta'));
@@ -60,6 +59,13 @@ function initEventListeners() {
   // Extrato
   document.getElementById('extGerar')?.addEventListener('click', gerarExtrato);
   document.getElementById('extTicado')?.addEventListener('change', gerarExtrato);
+
+  // Conciliação automática (OFX/CSV)
+  document.getElementById('btnConcAuto')?.addEventListener('click', abrirConcAuto);
+  document.getElementById('modalConcAutoClose')?.addEventListener('click', () => fechar('modalConcAuto'));
+  document.getElementById('ofxCancelar')?.addEventListener('click', () => fechar('modalConcAuto'));
+  document.getElementById('ofxFile')?.addEventListener('change', handleOfxFile);
+  document.getElementById('ofxConfirmar')?.addEventListener('click', confirmarOfx);
 }
 
 function fechar(id) {
@@ -613,11 +619,3 @@ async function confirmarOfx() {
     alert('Erro na conciliação automática: ' + err.message);
   }
 }
-
-document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('btnConcAuto')?.addEventListener('click', abrirConcAuto);
-  document.getElementById('modalConcAutoClose')?.addEventListener('click', () => fechar('modalConcAuto'));
-  document.getElementById('ofxCancelar')?.addEventListener('click', () => fechar('modalConcAuto'));
-  document.getElementById('ofxFile')?.addEventListener('change', handleOfxFile);
-  document.getElementById('ofxConfirmar')?.addEventListener('click', confirmarOfx);
-});

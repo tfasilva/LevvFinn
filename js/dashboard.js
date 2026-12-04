@@ -2,7 +2,6 @@
 import { auth, db, isRootUser } from './auth.js';
 import { fetchCollectionScoped, isReceitaTipo } from './firestore-helper.js';
 import { formatCurrency, formatDate, escapeHtml, toCSVCell } from './utils.js';
-import { injectSidebar } from './sidebar.js';
 import { initPage, notify } from './common.js';
 
 let chartFluxo = null;
@@ -11,7 +10,6 @@ let chartCategorias = null;
 document.addEventListener('DOMContentLoaded', async () => {
   const ok = await initPage();
   if (!ok) return;
-  injectSidebar();
   initDashboard();
 });
 
