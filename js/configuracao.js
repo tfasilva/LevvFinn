@@ -57,7 +57,7 @@ async function initConfig(userUid) {
         await registrarAuditoria('config_empresa_criar', { empresaId: ref.id, nome });
       }
       if (nome) localStorage.setItem('empresaNome', nome);
-      alert('Configurações salvas com sucesso.');
+      window.LevFinApp?.notify('Configurações salvas com sucesso.', 'success');
     } catch (err) {
       alert('Erro ao salvar configurações: ' + err.message);
     }

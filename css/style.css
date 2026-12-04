@@ -121,11 +121,11 @@ th.num,
 .sidebar {
   width: var(--sidebar-width);
   flex-shrink: 0;
-  background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+  background: linear-gradient(180deg, #0a1713 0%, #102a24 100%);
   color: #f8fafc;
   display: flex;
   flex-direction: column;
-  padding: 20px 14px;
+  padding: 18px 12px;
   position: sticky;
   top: 0;
   height: 100vh;
@@ -873,4 +873,248 @@ button:disabled {
   .kpi-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ===== Modais estilo sistema de conciliação (referência empresa) ===== */
+.modal-box {
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.modal-header {
+  background: linear-gradient(135deg, #176b4b 0%, #0f5a3d 100%);
+  color: #fff;
+  padding: 14px 18px;
+  margin: 0;
+  border-bottom: none;
+}
+
+.modal-header h2 {
+  color: #fff;
+  font-size: 16px;
+}
+
+.modal-header .modal-close {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.modal-header .modal-close:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+
+.modal-body-padded {
+  padding: 18px;
+  max-height: calc(90vh - 60px);
+  overflow-y: auto;
+}
+
+/* Campos de leitura/compactos */
+.field-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 140px;
+}
+
+.field-compact label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.field-compact input,
+.field-compact select {
+  height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  font-size: 13px;
+}
+
+/* Barra de totais da tabela (estilo conciliação) */
+.table-total-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-subtle);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.table-count-bar {
+  padding: 6px 14px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+/* Botão de ação primária verde (vincular/salvar) */
+.btn-success {
+  background: linear-gradient(135deg, #176b4b 0%, #0f5a3d 100%);
+  color: #fff;
+  border: none;
+  box-shadow: 0 2px 8px rgba(23, 107, 75, 0.35);
+}
+
+.btn-success:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0f5a3d 0%, #0a4129 100%);
+  transform: translateY(-1px);
+}
+
+/* Rodapé do modal fixo */
+.modal-footer-fixed {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border);
+  margin: 0;
+  padding: 12px 18px;
+  border-radius: 0 0 18px 18px;
+}
+
+/* ===== Menu em grupos + pesquisa (estilo sistema de referência) ===== */
+#navSearch::placeholder { color: rgba(255,255,255,0.5); }
+#navSearch:focus { border-color: rgba(255,255,255,0.35); background: rgba(255,255,255,0.12); }
+
+.sidebar-nav details.nav-group summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(226, 232, 240, 0.65);
+  cursor: pointer;
+  border-radius: 8px;
+  list-style: none;
+  user-select: none;
+}
+
+.sidebar-nav details.nav-group summary::-webkit-details-marker { display: none; }
+.sidebar-nav details.nav-group summary::after {
+  content: '▸';
+  margin-left: auto;
+  transition: transform 0.2s ease;
+  font-size: 11px;
+  color: rgba(226, 232, 240, 0.5);
+}
+.sidebar-nav details.nav-group[open] summary::after { transform: rotate(90deg); }
+.sidebar-nav details.nav-group summary:hover { background: rgba(255,255,255,0.08); color: #fff; }
+
+.sidebar-nav details.nav-group[open] { margin-bottom: 4px; }
+
+/* Subitens indentados */
+.sidebar-nav details.nav-group li a.nav-item {
+  padding-left: 28px;
+  font-size: 13.5px;
+  font-weight: 400;
+}
+
+/* ===== Barra de filtros com chips (estilo manutenção do referência) ===== */
+.chips-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.chip button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.chip-clear {
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.chip-clear:hover { background: var(--accent-soft); }
+
+/* Rodapé de tabela com total + contagem */
+.table-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 16px 16px;
+  flex-wrap: wrap;
+}
+
+.table-footer-bar .table-total {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.table-footer-bar .table-count {
+  color: var(--info-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgba(2, 132, 199, 0.4);
+}
+
+/* Botão colunas (config) */
+.btn-colunas {
+  position: relative;
+}
+
+.colunas-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-md);
+  padding: 10px 14px;
+  min-width: 200px;
+  z-index: 60;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.colunas-popover label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 12.5px;
+  cursor: pointer;
 }

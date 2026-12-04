@@ -260,8 +260,64 @@
     return remainder === parseInt(digits.charAt(10), 10);
   }
 
+  // ===== Toast: notificações elegantes (substitui alert em fluxos de sucesso/erro) =====
+  function notify(message, type = 'info', duration = 4000) {
+    let container = document.getElementById('levfinToasts');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'levfinToasts';
+      container.style.cssText = 'position:fixed;top:18px;right:18px;z-index:10000;display:flex;flex-direction:column;gap:10px;max-width:360px;';
+      document.body.appendChild(container);
+    }
+    const icons = { success: '✅', error: '⛔', warning: '⚠️', info: 'ℹ️' };
+    const colors = {
+      success: '#059669', error: '#dc2626', warning: '#d97706', info: '#0284c7'
+    };
+    const toast = document.createElement('div');
+    toast.style.cssText = `background:${colors[type] || colors.info};color:#fff;padding:12px 16px;border-radius:12px;box-shadow:0 8px 24px rgba(15,23,42,0.25);font-size:13.5px;font-weight:500;display:flex;align-items:center;gap:8px;opacity:0;transform:translateX(20px);transition:opacity .25s ease, transform .25s ease;`;
+    toast.innerHTML = `<span style="font-size:16px;">${icons[type] || icons.info}</span><span>${String(message).replace(/</g, '&lt;')}</span>`;
+    container.appendChild(toast);
+    requestAnimationFrame(() => {
+      toast.style.opacity = '1';
+      toast.style.transform = 'translateX(0)';
+    });
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateX(20px)';
+      setTimeout(() => toast.remove(), 300);
+    }, duration);
+  }
+
+  // ===== Tema escuro/claro (persistido) =====
+  const THEME_KEY = 'levfin-theme';
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    safeStorageSet(localStorage, THEME_KEY, theme);
+  }
+  function initThemeToggle() {
+    applyTheme(safeStorageGet(localStorage, THEME_KEY) || 'light');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.title = 'Alternar tema claro/escuro';
+    btn.setAttribute('aria-label', 'Alternar tema');
+    btn.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9998;width:38px;height:38px;border-radius:50%;border:1px solid var(--border-strong,#cbd5e1);background:var(--bg-surface,#fff);cursor:pointer;font-size:17px;box-shadow:0 2px 8px rgba(15,23,42,0.12);';
+    const updateIcon = () => {
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      btn.textContent = dark ? '☀️' : '🌙';
+    };
+    updateIcon();
+    btn.addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      updateIcon();
+      announce(next === 'dark' ? 'Tema escuro ativado.' : 'Tema claro ativado.');
+    });
+    document.body.appendChild(btn);
+  }
+
   window.LevFinApp = Object.freeze({
     announce,
+    notify,
     validateCPF
   });
 
@@ -279,6 +335,74 @@
     "auditoria.html": '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
     "configuracao.html": '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/'
   };
+
+  // ===== Sidebar em grupos colapsáveis + pesquisa (estilo sistema de referência) =====
+  const NAV_GROUPS_DEF = [
+    { id: 'favoritos', label: '⭐ Favoritos', hrefs: [] },
+    { id: 'financeiro', label: '💰 Financeiro', hrefs: ['contas-pagar.html', 'contas-receber.html', 'fluxo-caixa.html'] },
+    { id: 'movimentacao', label: '🏦 Movimentação Bancária', hrefs: ['contas.html'] },
+    { id: 'relatorios-g', label: '📊 Relatórios', hrefs: ['relatorios.html', 'documentos.html'] },
+    { id: 'gestao-g', label: '🗂️ Gestão', hrefs: ['gestao.html'] },
+    { id: 'sistema', label: '⚙️ Sistema', hrefs: ['usuarios.html', 'root.html', 'auditoria.html', 'configuracao.html'] }
+  ];
+
+  function initNavGroupsReorg() {
+    const ul = document.querySelector('.sidebar-nav ul');
+    if (!ul || ul.dataset.reorg === '1') return;
+    const items = [...ul.querySelectorAll('li a.nav-item')];
+    if (!items.length) return;
+    ul.dataset.reorg = '1';
+
+    // campo de pesquisa
+    const searchBox = document.createElement('div');
+    searchBox.style.cssText = 'margin:4px 2px 10px;position:relative;';
+    searchBox.innerHTML = '<input id="navSearch" type="text" placeholder="🔍 Pesquisar" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.08);color:#fff;font-size:12.5px;outline:none;">';
+    ul.before(searchBox);
+
+    // agrupa
+    const grupos = NAV_GROUPS_DEF.map(g => ({ ...g, items: [] }));
+    items.forEach(link => {
+      const href = (link.getAttribute('href') || '').toLowerCase();
+      const grupo = grupos.find(g => g.hrefs.includes(href));
+      const li = link.closest('li') || document.createElement('li');
+      if (grupo) {
+        grupo.items.push(li);
+      } else {
+        // sem grupo definido → vai para Favoritos
+        grupos[0].items.push(li);
+      }
+    });
+
+    ul.innerHTML = '';
+    grupos.forEach(g => {
+      if (!g.items.length) return;
+      const open = g.items.some(li => li.querySelector('a.nav-item.active'));
+      const det = document.createElement('details');
+      det.className = 'nav-group';
+      det.open = open;
+      const sum = document.createElement('summary');
+      sum.textContent = g.label;
+      det.appendChild(sum);
+      g.items.forEach(li => det.appendChild(li));
+      ul.appendChild(det);
+    });
+
+    // pesquisa filtra itens
+    const input = document.getElementById('navSearch');
+    input?.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      ul.querySelectorAll('details.nav-group').forEach(det => {
+        let any = false;
+        det.querySelectorAll('a.nav-item').forEach(a => {
+          const match = !q || a.textContent.toLowerCase().includes(q);
+          a.closest('li').style.display = match ? '' : 'none';
+          if (match) any = true;
+        });
+        det.style.display = any ? '' : 'none';
+        if (q && any) det.open = true;
+      });
+    });
+  }
 
   function initNavIcons() {
     const currentPage = (location.pathname.split("/").pop() || "index.html").toLowerCase();
@@ -305,6 +429,8 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    initThemeToggle();
+    initNavGroupsReorg();
     initNavIcons();
     initSidebar();
     initAccessibility();

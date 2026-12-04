@@ -22,6 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
   attachFieldValidators(document);
   popularSituacoesPagar();
   initListenersPagar();
+  initColunasPopover();
   loadLancamentosPagar();
   loadFaturasCartao();
   handleAcaoPagar();
@@ -237,6 +238,7 @@ function renderTabela() {
   const tbody = document.getElementById('launchesTableBody');
   if (!tbody) return;
   const lista = getFiltradosPagar();
+  atualizarRodapeChips(lista);
   if (!lista.length) {
     tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:20px;color:var(--text-medium);">Nenhum lançamento encontrado.</td></tr>';
     return;
@@ -380,6 +382,104 @@ function aplicarEdicaoInline() {
       }
       renderTabela();
     });
+  });
+}
+
+// ===== Rodapé: total + contagem + chips de filtros ativos =====
+function atualizarRodapeChips(lista) {
+  const total = lista.reduce((a, l) => a + (Number(l.valor) || 0), 0);
+  const totalEl = document.getElementById('pagarTotal');
+  if (totalEl) totalEl.textContent = formatCurrency(total);
+  const countEl = document.getElementById('pagarCount');
+  if (countEl) countEl.textContent = `Mostrando ${lista.length} de ${cachePagar.length} registros`;
+
+  // chips dos filtros ativos
+  const bar = document.getElementById('chipsBar');
+  if (!bar) return;
+  const chips = [];
+  const add = (label, valor) => { if (valor && valor !== 'all' && valor !== '') chips.push({ label, valor }); };
+  add('Situação', document.getElementById('situacaoFilter')?.value);
+  add('Fornecedor', document.getElementById('fornecedorFilter')?.value);
+  add('Vencimento', document.getElementById('periodFilter')?.value);
+  add('Emissão', document.getElementById('emissaoFilter')?.value);
+  add('Pagamento', document.getElementById('pagamentoFilter')?.value);
+  add('Valor ≥', document.getElementById('valorFilter')?.value);
+  add('Plano', document.getElementById('planoFilter')?.value);
+  add('Centro', document.getElementById('centroFilter')?.value);
+  add('Conta', document.getElementById('contaFilter')?.value);
+  add('Nº Doc', document.getElementById('docFilter')?.value);
+  const q = document.getElementById('searchFilter')?.value;
+  add('Busca', q);
+
+  // remove chips antigos
+  bar.querySelectorAll('.chip').forEach(c => c.remove());
+  bar.style.display = chips.length ? 'flex' : 'none';
+  chips.forEach(c => {
+    const el = document.createElement('span');
+    el.className = 'chip';
+    el.innerHTML = `${escapeHtml(c.label)}: ${escapeHtml(String(c.valor).slice(0, 24))} <button type="button" title="Remover filtro">×</button>`;
+    el.querySelector('button').addEventListener('click', () => {
+      limparFiltroChip(c.label);
+    });
+    bar.appendChild(el);
+  });
+}
+
+function limparFiltroChip(label) {
+  const map = {
+    'Situação': 'situacaoFilter', 'Fornecedor': 'fornecedorFilter', 'Vencimento': 'periodFilter',
+    'Emissão': 'emissaoFilter', 'Pagamento': 'pagamentoFilter', 'Valor ≥': 'valorFilter',
+    'Plano': 'planoFilter', 'Centro': 'centroFilter', 'Conta': 'contaFilter',
+    'Nº Doc': 'docFilter', 'Busca': 'searchFilter'
+  };
+  const id = map[label];
+  if (id) {
+    const el = document.getElementById(id);
+    if (el) { el.value = el.tagName === 'SELECT' ? 'all' : ''; }
+  }
+  renderTabela();
+}
+
+// ===== Popover de colunas configuráveis =====
+const COLUNAS_LABELS = {
+  0: 'Selecionar', 1: 'Situação', 2: 'Vencimento', 3: 'Fornecedor', 4: 'Detalhes',
+  5: 'Valor', 6: 'Correntista', 7: 'Conta', 8: 'Plano de Conta', 9: 'Centro de Custo',
+  10: 'Anexos', 11: 'Nº Documento', 12: 'Dt Pagamento', 13: 'Vlr Pago',
+  14: 'Criado por', 15: 'Emissão', 16: 'Criado em', 17: 'Ações'
+};
+
+function initColunasPopover() {
+  const btn = document.getElementById('btnColunas');
+  const pop = document.getElementById('colunasPopover');
+  if (!btn || !pop) return;
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (pop.style.display === 'block') { pop.style.display = 'none'; return; }
+    const table = document.getElementById('launchesTable');
+    const ths = table ? [...table.querySelectorAll('thead th')] : [];
+    pop.innerHTML = ths.map((th, i) => `
+      <label><input type="checkbox" data-col="${i}" checked> ${escapeHtml(COLUNAS_LABELS[i] || `Col ${i}`)}</label>
+    `).join('');
+    pop.style.display = 'block';
+    pop.querySelectorAll('input[data-col]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const idx = parseInt(cb.getAttribute('data-col'), 10);
+        table?.querySelectorAll(`thead th:nth-child(${idx + 1}), tbody td:nth-child(${idx + 1})`)
+          .forEach(cell => { cell.style.display = cb.checked ? '' : 'none'; });
+      });
+    });
+  });
+  document.addEventListener('click', (e) => {
+    if (!pop.contains(e.target) && e.target !== btn) pop.style.display = 'none';
+  });
+  document.getElementById('chipsLimpar')?.addEventListener('click', () => {
+    ['situacaoFilter', 'fornecedorFilter', 'periodFilter', 'emissaoFilter', 'pagamentoFilter',
+     'valorFilter', 'planoFilter', 'centroFilter', 'contaFilter', 'docFilter', 'searchFilter']
+      .forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = el.tagName === 'SELECT' ? 'all' : '';
+      });
+    renderTabela();
   });
 }
 
@@ -870,7 +970,7 @@ async function salvarFaturaCartao(e) {
     });
     fecharModalCartao();
     await Promise.all([loadLancamentosPagar(), loadFaturasCartao()]);
-    alert(`Fatura salva! ${futuros.length} parcela(s) futura(s) gerada(s) nos meses seguintes.`);
+    window.LevFinApp?.notify(`Fatura salva! ${futuros.length} parcela(s) futura(s) gerada(s).`, 'success');
   } catch (err) {
     alert('Erro ao salvar fatura: ' + err.message);
   }

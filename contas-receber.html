@@ -78,7 +78,12 @@
                         <button class="btn-secondary" id="btnGerarLoteReceber">⚡ Gerar em lote</button>
                         <button class="btn-secondary" id="btnBoleto">🧾 Boletos</button>
                         <button class="btn-secondary" id="btnReciboReceber">📄 Recibo</button>
+                        <button class="btn-secondary" id="btnColunasReceber">☰ Colunas</button>
+                        <div class="colunas-popover" id="colunasPopoverReceber" style="display:none;"></div>
                     </div>
+                </div>
+                <div class="chips-bar" id="chipsBarReceber" style="display:none;">
+                    <button class="chip-clear" id="chipsLimparReceber">✕ Limpar filtros</button>
                 </div>
 
                 <div class="table-wrapper">
@@ -112,6 +117,10 @@
                             </tr>
                         </tbody>
                     </table>
+                    <div class="table-footer-bar">
+                        <div><span class="table-total" id="receberTotal">R$ 0,00</span> <small style="color:var(--text-muted);">(soma dos filtrados)</small></div>
+                        <span class="table-count" id="receberCount">Mostrando 0 registros</span>
+                    </div>
                 </div>
             </section>
         </main>

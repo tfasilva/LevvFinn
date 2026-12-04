@@ -41,6 +41,7 @@
                 </div>
                 <div class="header-right">
                     <button class="btn-secondary" id="btnEncontro">Encontro de contas</button>
+                    <button class="btn-secondary" id="btnConcAuto">⚡ Conciliação Automática</button>
                     <button class="btn-secondary" id="btnTransferir">Transferência</button>
                     <button class="btn-secondary" id="btnAplicar">Aplicação/Resgate</button>
                     <button class="btn-primary" id="btnNovaConta" style="width:auto;padding:10px 18px;">+ Nova Conta</button>
@@ -91,7 +92,7 @@
                         <select id="cTipo"><option>Corrente</option><option>Poupança</option><option>Investimento</option></select>
                     </div>
                     <div class="form-group"><label for="cBanco">Banco</label><input id="cBanco"></div>
-                    <div class="form-group"><label for="cSaldo">Saldo Inicial (R$)</label><input type="number" id="cSaldo" step="0.01" min="0" value="0"></div>
+                    <div class="form-group"><label for="cSaldoInicial">Saldo Inicial (R$)</label><input type="number" id="cSaldoInicial" step="0.01" min="0" value="0"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-secondary" id="btnContaCancelar">Cancelar</button>
@@ -109,14 +110,14 @@
                 <input type="hidden" id="movId">
                 <input type="hidden" id="movModo">
                 <div class="form-grid">
-                    <div class="form-group" id="mTipoGroup"><label for="mTipo">Tipo *</label>
-                        <select id="mTipo"><option value="credito">Crédito (entrada)</option><option value="debito">Débito (saída)</option></select>
+                    <div class="form-group" id="movTipoGroup"><label for="movTipo">Tipo *</label>
+                        <select id="movTipo"><option value="transferencia">Transferência</option><option value="aplicacao">Aplicação</option><option value="resgate">Resgate</option><option value="credito">Crédito (entrada)</option><option value="debito">Débito (saída)</option></select>
                     </div>
-                    <div class="form-group"><label for="mConta">Conta *</label><select id="mConta" required></select></div>
-                    <div class="form-group" id="mContaDestinoGroup" style="display:none;"><label for="mContaDestino">Conta de Destino *</label><select id="mContaDestino"></select></div>
-                    <div class="form-group"><label for="mValor">Valor (R$) *</label><input type="number" id="mValor" step="0.01" min="0" required></div>
-                    <div class="form-group"><label for="mData">Data *</label><input type="date" id="mData" required></div>
-                    <div class="form-group"><label for="mDescricao">Descrição</label><input id="mDescricao"></div>
+                    <div class="form-group"><label for="movContaOrigem">Conta de Origem *</label><select id="movContaOrigem" required></select></div>
+                    <div class="form-group" id="movContaDestinoGroup"><label for="movContaDestino">Conta de Destino *</label><select id="movContaDestino"></select></div>
+                    <div class="form-group"><label for="movValor">Valor (R$) *</label><input type="number" id="movValor" step="0.01" min="0" required></div>
+                    <div class="form-group"><label for="movData">Data *</label><input type="date" id="movData" required></div>
+                    <div class="form-group"><label for="movObs">Descrição / Observação</label><input id="movObs"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-secondary" id="btnMovCancelar">Cancelar</button>
@@ -130,14 +131,99 @@
     <div id="modalExtrato" class="modal" style="display:none;">
         <div class="modal-box" style="max-width:900px;">
             <div class="modal-header">
-                <h2 id="extratoTitle">Extrato</h2>
+                <h2 id="extratoTitle">Extrato Bancário</h2>
                 <button class="modal-close" id="modalExtratoClose">×</button>
             </div>
-            <div class="table-wrapper" style="max-height:400px;overflow:auto;">
-                <table class="data-table">
-                    <thead><tr><th>Data</th><th>Descrição</th><th>Tipo</th><th>Valor</th></tr></thead>
-                    <tbody id="extratoBody"></tbody>
-                </table>
+            <div class="modal-body-padded">
+                <div class="chips-bar" id="extratoContasChips" style="margin:0 0 12px;"></div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+                    <div class="field-compact"><label>De</label><input type="date" id="extDe"></div>
+                    <div class="field-compact"><label>Até</label><input type="date" id="extAte"></div>
+                    <div class="field-compact"><label>Extrato ticado</label>
+                        <select id="extTicado"><option value="todos">Todos</option><option value="sim">Sim (conciliados)</option><option value="nao">Não (pendentes)</option></select>
+                    </div>
+                    <div class="field-compact" style="justify-content:flex-end;"><label>&nbsp;</label><button type="button" class="btn-primary" id="extGerar">Gerar</button></div>
+                </div>
+                <div class="table-wrapper" style="max-height:340px;overflow:auto;">
+                    <table class="data-table">
+                        <thead><tr><th>Data</th><th>Descrição</th><th>Conta</th><th>Tipo</th><th>Valor</th><th>Ticado</th></tr></thead>
+                        <tbody id="extratoBody"></tbody>
+                    </table>
+                    <div class="table-footer-bar">
+                        <div><span class="table-total" id="extratoTotal">R$ 0,00</span></div>
+                        <span class="table-count" id="extratoCount">0 lançamentos</span>
+                    </div>
+                </div>
+                <div id="extratoConteudo"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Conciliação Bancária (estilo vinculação de transação) -->
+    <div id="modalConciliar" class="modal" style="display:none;">
+        <div class="modal-box" style="max-width:1000px;">
+            <div class="modal-header">
+                <h2 id="conciliarTitle">Vincular Lançamento — Conciliação</h2>
+                <button class="modal-close" id="modalConciliarClose">×</button>
+            </div>
+            <div class="modal-body-padded">
+                <div class="field-compact" style="margin-bottom:14px;">
+                    <label>Transação da Conta</label>
+                    <input type="text" id="concTransacao" readonly placeholder="Selecione uma transação no extrato">
+                </div>
+                <h3 style="font-size:13.5px;margin:0 0 10px;">Contas Pendentes (a pagar / a receber)</h3>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+                    <div class="field-compact"><label>Período do vencimento</label><input type="date" id="concVencIni"></div>
+                    <div class="field-compact"><label>até</label><input type="date" id="concVencFim"></div>
+                    <div class="field-compact"><label>Número</label><input type="text" id="concNumero" placeholder="Nº doc" style="width:90px;"></div>
+                    <div class="field-compact"><label>Fornecedor/Cliente</label><input type="text" id="concFornecedor" style="min-width:180px;"></div>
+                    <div class="field-compact" style="justify-content:flex-end;"><label>&nbsp;</label><button type="button" class="btn-primary" id="concFiltrar">▼ Filtrar</button></div>
+                </div>
+                <div class="table-wrapper" style="max-height:300px;overflow:auto;">
+                    <table class="data-table" id="concTable">
+                        <thead>
+                            <tr>
+                                <th></th><th>Nº</th><th>Vencimento</th><th>Descrição</th><th>Fornecedor/Cliente</th>
+                                <th>Valor</th><th>Juros</th><th>Multa</th><th>Desconto</th><th>Valor a Baixar</th>
+                            </tr>
+                        </thead>
+                        <tbody id="concBody"></tbody>
+                    </table>
+                    <div class="table-total-bar">Total: <span id="concTotal">R$ 0,00</span></div>
+                </div>
+                <div class="table-count-bar" id="concCount">Mostrando 0 registros</div>
+            </div>
+            <div class="modal-footer modal-footer-fixed">
+                <button type="button" class="btn-secondary" id="concCancelar">Cancelar</button>
+                <button type="button" class="btn-success" id="concVincular">✔ Vincular Lançamento</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Conciliação Automática (importação OFX) -->
+    <div id="modalConcAuto" class="modal" style="display:none;">
+        <div class="modal-box" style="max-width:1000px;">
+            <div class="modal-header">
+                <h2>⚡ Conciliação Automática — Importar Extrato Bancário</h2>
+                <button class="modal-close" id="modalConcAutoClose">×</button>
+            </div>
+            <div class="modal-body-padded">
+                <div class="form-grid" style="margin-bottom:12px;">
+                    <div class="form-group"><label>Conta Bancária *</label><select id="ofxConta"></select></div>
+                    <div class="form-group"><label>Arquivo OFX / CSV do banco</label><input type="file" id="ofxFile" accept=".ofx,.csv,.txt"></div>
+                </div>
+                <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 14px;">Importe o extrato (.ofx ou .csv). O sistema faz o <strong>match automático</strong> por valor + data aproximada com os lançamentos em aberto.</p>
+                <div class="table-wrapper" style="max-height:320px;overflow:auto;">
+                    <table class="data-table">
+                        <thead><tr><th>Status</th><th>Data</th><th>Valor</th><th>Descrição (banco)</th><th>Match encontrado</th><th>Ação</th></tr></thead>
+                        <tbody id="ofxBody"><tr><td colspan="6" style="text-align:center;padding:16px;color:var(--text-medium);">Importe um arquivo para ver as transações.</td></tr></tbody>
+                    </table>
+                </div>
+                <div class="table-count-bar" id="ofxCount">0 transações</div>
+            </div>
+            <div class="modal-footer modal-footer-fixed">
+                <button type="button" class="btn-secondary" id="ofxCancelar">Fechar</button>
+                <button type="button" class="btn-success" id="ofxConfirmar">✔ Conciliar Selecionados</button>
             </div>
         </div>
     </div>

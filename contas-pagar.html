@@ -56,9 +56,14 @@
                         <button class="btn-secondary" id="btnBaixaLote">⬇ Baixar selecionados</button>
                         <button class="btn-secondary" id="btnExcluirLote">🗑 Excluir selecionados</button>
                         <button class="btn-secondary" id="btnGerarLote">Gerar em lote</button>
-                        <button class="btn-secondary" id="btnCartao">Fatura Cartão</button>
-                        <button class="btn-secondary" id="btnVerFaturas">Ver Faturas</button>
+                        <button class="btn-secondary" id="btnCartao">💳 Fatura Cartão</button>
+                        <button class="btn-secondary" id="btnVerFaturas">📑 Ver Faturas</button>
+                        <button class="btn-secondary" id="btnColunas">☰ Colunas</button>
+                        <div class="colunas-popover" id="colunasPopover" style="display:none;"></div>
                     </div>
+                </div>
+                <div class="chips-bar" id="chipsBar" style="display:none;">
+                    <button class="chip-clear" id="chipsLimpar">✕ Limpar filtros</button>
                 </div>
 
                 <div class="table-wrapper">
@@ -89,6 +94,10 @@
                             <tr><td colspan="18" style="text-align:center;padding:20px;color:var(--text-medium);">Carregando...</td></tr>
                         </tbody>
                     </table>
+                    <div class="table-footer-bar">
+                        <div><span class="table-total" id="pagarTotal">R$ 0,00</span> <small style="color:var(--text-muted);">(soma dos filtrados)</small></div>
+                        <span class="table-count" id="pagarCount">Mostrando 0 registros</span>
+                    </div>
                 </div>
             </section>
         </main>

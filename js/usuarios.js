@@ -187,7 +187,7 @@ async function handleCreateOrUpdateUsuario(e) {
     }, { merge: true });
 
     await registrarAuditoria('usuario_criar', { uid: createdUid, email, role, empresaId });
-    alert('Usuário criado com sucesso: ' + email);
+    window.LevFinApp?.notify('Usuário criado com sucesso: ' + email, 'success');
     e.target.reset();
     await loadUsuariosList(isRootUser(), true, localStorage.getItem('empresaId') || '');
   } catch (err) {
